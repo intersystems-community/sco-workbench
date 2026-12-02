@@ -1,0 +1,117 @@
+<div
+  #viewport
+  class="tc-viewport"
+  role="application"
+  aria-label="Decision tree canvas. Drag the background to pan, use the wheel to zoom."
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (wheel)="onWheel($event)">
+  <div class="tc-world" [style.transform]="transform()" [style.width.px]="layout().width" [style.height.px]="layout().height">
+    <svg class="tc-edges" [attr.width]="layout().width" [attr.height]="layout().height" aria-hidden="true">
+      <defs>
+        <marker id="tc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
+        </marker>
+      </defs>
+      @for (e of edges(); track e.id) {
+        <path
+          class="tc-edge"
+          [class.tc-edge--error]="e.errors.length"
+          [class.tc-edge--warn]="!e.errors.length && e.warnings.length"
+          [class.tc-edge--selected]="e.selected"
+          [class.tc-edge--taken]="e.highlighted"
+          [attr.d]="e.d"
+          marker-end="url(#tc-arrow)" />
+      }
+    </svg>
+
+    @for (e of edges(); track e.id) {
+      @if (e.showChip) {
+        @if (e.selected && e.editable) {
+          <input
+            class="tc-chip tc-chip--input"
+            [style.left.px]="e.chipX"
+            [style.top.px]="e.chipY"
+            [style.width.px]="e.chipWidth + 40"
+            [value]="e.text"
+            [attr.placeholder]="e.option ? 'option ' + e.option : 'label'"
+            [attr.aria-label]="e.option ? 'Option ' + e.option : 'Branch label'"
+            data-testid="edge-label-input"
+            (input)="onLabelInput(e.id, $any($event.target).value)"
+            (keydown)="onLabelKey($event)" />
+        } @else {
+          <button
+            type="button"
+            class="tc-chip"
+            [class.tc-chip--error]="e.errors.length"
+            [class.tc-chip--warn]="!e.errors.length && e.warnings.length"
+            [class.tc-chip--selected]="e.selected"
+            [class.tc-chip--taken]="e.highlighted"
+            [class.tc-chip--empty]="!e.label"
+            [style.left.px]="e.chipX"
+            [style.top.px]="e.chipY"
+            [attr.title]="e.tip"
+            [attr.aria-label]="edgeAria(e)"
+            [attr.aria-pressed]="e.selected"
+            [attr.data-edge]="e.id"
+            (click)="selectEdge(e.id, $event)">
+            {{ e.label || 'label?' }}
+          </button>
+        }
+      }
+    }
+
+    @for (n of nodes(); track n.node.id) {
+      <button
+        type="button"
+        class="tc-node tc-node--{{ n.node.kind }}"
+        [class.tc-node--shaped]="!!n.shape"
+        [class.tc-node--selected]="n.selected"
+        [class.tc-node--error]="n.errors.length"
+        [class.tc-node--warn]="!n.errors.length && n.warnings.length"
+        [style.left.px]="n.x"
+        [style.top.px]="n.y"
+        [style.width.px]="n.width"
+        [style.height.px]="n.height"
+        [attr.aria-label]="nodeAria(n)"
+        [attr.aria-pressed]="n.selected"
+        [attr.data-node]="n.node.id"
+        [attr.title]="n.tip"
+        (click)="selectNode(n.node.id)">
+        @if (n.shape) {
+          <svg class="tc-node__shape" [attr.viewBox]="'0 0 ' + n.width + ' ' + n.height" aria-hidden="true">
+            <polygon [attr.points]="n.shape" />
+          </svg>
+        }
+        <span class="tc-node__head">
+          @if (n.node.kind === 'workflow') {
+            <svg class="tc-node__person" data-testid="workflow-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>
+          }
+          <span class="tc-node__kind">{{ n.kindLabel }}</span>
+          @if (n.errors.length) {
+            <span class="bp-badge bp-badge--error">{{ n.errors.length }} error{{ n.errors.length === 1 ? '' : 's' }}</span>
+          } @else if (n.warnings.length) {
+            <span class="bp-badge bp-badge--warn">{{ n.warnings.length }} warning{{ n.warnings.length === 1 ? '' : 's' }}</span>
+          }
+        </span>
+        <span class="tc-node__text" [class.tc-node__text--empty]="n.empty">
+          {{ n.empty ? (n.node.kind === 'leaf' ? 'Type a recommendation' : n.node.kind === 'workflow' ? 'What should the person decide?' : 'Describe the decision') : n.text }}
+        </span>
+        @if (n.status) {
+          <span class="bp-badge bp-badge--{{ n.status.tone }} tc-node__status" [attr.title]="n.status.title ?? null">{{ n.status.label }}</span>
+        }
+      </button>
+      <!-- The node's name sits just outside its top-left corner (a diamond's: its upper-left edge); the button's label already says it. -->
+      <span class="tc-node-id tc-node-id--{{ n.name.hang }}" aria-hidden="true" [attr.data-node-id]="n.node.id" [style.left.px]="n.name.x" [style.top.px]="n.name.y">{{ nodeName(n.node.id) }}</span>
+    }
+  </div>
+
+  <div class="tc-zoom" role="group" aria-label="Zoom">
+    <button type="button" class="bp-btn bp-btn--sm" (click)="zoomOut()" aria-label="Zoom out">−</button>
+    <span class="tc-zoom__pct" aria-live="polite">{{ zoomPercent() }}%</span>
+    <button type="button" class="bp-btn bp-btn--sm" (click)="zoomIn()" aria-label="Zoom in">+</button>
+    <button type="button" class="bp-btn bp-btn--sm" (click)="fit()">Fit</button>
+  </div>
+</div>

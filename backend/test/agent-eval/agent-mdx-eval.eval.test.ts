@@ -40,7 +40,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import scenarios from '../../../test/fixtures/agent-mdx-scenarios.json' with { type: 'json' };
+import scenarios from '../../../shared/fixtures/agent-mdx-scenarios.json' with { type: 'json' };
 import { runAgentTurn, type AgentDeps } from '../../src/agent/agent.js';
 import { withTurnHeader } from '../../src/server/app.js';
 import { DeepSeeShapeAdapter } from '../../src/dashboard/cube-shape.js';

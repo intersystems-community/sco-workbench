@@ -163,14 +163,15 @@ Register each entry in the `configItems` array the generator returned (Step 2), 
 
 ## Step 9 — Enable the hosts (automatic — do NOT ask)
 
-Deploy starts the pipeline automatically; there is **no yes/no prompt**. Immediately after registering the hosts, enable them through the **manage-production** skill (`sco_enable_config_item`). The **order matters — Business Process first, then the service (Business Service / SQL GenericService) LAST**:
+Deploy starts the pipeline automatically; there is **no yes/no prompt**. Immediately after registering the hosts, enable them through the **manage-production** skill (`sco_enable_config_item`). The **order matters — (for SQL) the shared JavaGateway, then the Business Process, then the service (Business Service / SQL GenericService) LAST**:
 
-1. **Enable the Business Process** first — it's the first entry in `configItems` (`classNames.bpConfigName`). The BP is the target the service routes to; if the service starts while the BP is still down, inbound records arrive with nowhere to go and error out or queue against a stopped target.
-2. **Enable the inbound service LAST** — the last `configItems` entry (the Business Service `classNames.bsConfigName`, or for SQL the GenericService of the same name). It's the trigger: once enabled it starts polling/ingesting immediately, so it must come only after the BP is up. (The shared `JavaGateway`, if you added it, needs no enable step for this flow.)
+0. **SQL only: enable the shared `JavaGateway`** if it is not already enabled (the `sco_list_config_items` result shows `enabled`; an item you just added is disabled). The GenericService opens its JDBC connection through it, so a disabled gateway means nothing is ever polled. Skip this step when it is already enabled (another SQL pipeline uses it) — do not re-enable it.
+1. **Enable the Business Process** next — it's the first entry in `configItems` (`classNames.bpConfigName`). The BP is the target the service routes to; if the service starts while the BP is still down, inbound records arrive with nowhere to go and error out or queue against a stopped target.
+2. **Enable the inbound service LAST** — the last `configItems` entry (the Business Service `classNames.bsConfigName`, or for SQL the GenericService of the same name). It's the trigger: once enabled it starts polling/ingesting immediately, so it must come only after the BP is up.
 
 **Do NOT retry an enable that the tool reported `ok: true`.** `sco_enable_config_item` returns success even when the message mentions `ErrJobNotStopped` / a reload timeout (the item IS enabled — the live reload just couldn't stop some OTHER slow host within 10s) or "was already enabled." Relay that message and move on. Re-calling enable only produces a confusing "already enabled" error and extra production churn. Only a genuine `ok: false` means the item is not enabled.
 
-Once both are enabled the pipeline is live and ingesting.
+Once they are all enabled (for SQL: the JavaGateway, the BP and the GenericService) the pipeline is live and ingesting.
 
 ## Step 10 — Report the wiring and outcome
 

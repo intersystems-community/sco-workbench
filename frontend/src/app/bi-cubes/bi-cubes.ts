@@ -287,7 +287,7 @@ export class BiCubesComponent implements OnInit, OnDestroy {
    */
   askConceptQuestion(q: CubeIntroQuestion): void {
     if (!isAiEnabled()) {
-      this.toasts.error(`${AI_KEY_MISSING_SHORT} The AI Assistant answers these questions.`);
+      this.toasts.error(`${AI_KEY_MISSING_SHORT} The Workbench Bot answers these questions.`);
       return;
     }
     this.bridge.askAssistant(cubeQuestionPrompt(q), q.question);
@@ -691,25 +691,43 @@ export class BiCubesComponent implements OnInit, OnDestroy {
         while ((hier['levels'] as unknown[]).length <= li) this.addLevel(di, hi);
         const level = this.cubeForm.dimensions[di]!.hierarchies[hi]!.levels[li]! as unknown as Record<string, unknown>;
         const field = rest[4]!;
+        const dimForm = this.cubeForm.dimensions[di]!;
+        const levelForm = level as unknown as LevelForm;
         if (field === 'timeFunction') {
           const r = this.assignEnum(level, field, value, TIME_FUNCTION_OPTIONS, 'time function');
-          if (r.applied) level['srcKind'] = 'property'; // a time function reads from a date property
+          // A time function reads from a date property — unless the date is an expression.
+          if (r.applied && !(levelForm.sourceExpression ?? '').trim()) level['srcKind'] = 'property';
           return r;
         }
-        if (field === 'srcKind') return this.assignEnum(level, field, value, SRC_KIND_OPTIONS, 'source kind');
+        if (field === 'srcKind') {
+          const r = this.assignEnum(level, field, value, SRC_KIND_OPTIONS, 'source kind');
+          if (r.applied) this.syncTimeSource(dimForm, levelForm);
+          return r;
+        }
         if (field === 'sourceProperty') {
           level['srcKind'] = 'property';
-          return this.assignSourceProperty(level, value);
+          const r = await this.assignSourceProperty(level, value);
+          if (r.applied) this.syncTimeSource(dimForm, levelForm);
+          return r;
         }
-        if (field === 'sourceExpression') level['srcKind'] = 'expression';
-        if (field === 'rangeExpression') return this.assignRangeExpression(di, level as unknown as LevelForm, value);
+        if (field === 'sourceExpression') {
+          level['srcKind'] = 'expression';
+          level[field] = value;
+          this.syncTimeSource(dimForm, levelForm);
+          return { applied: true };
+        }
+        if (field === 'rangeExpression') return this.assignRangeExpression(di, levelForm, value);
         level[field] = value;
         return { applied: true };
       }
       hier[rest[2]!] = value;
       return { applied: true };
     }
-    if (rest[0] === 'type') return this.assignEnum(dim, 'type', value, DIM_TYPE_OPTIONS, 'dimension type');
+    if (rest[0] === 'type') {
+      const r = this.assignEnum(dim, 'type', value, DIM_TYPE_OPTIONS, 'dimension type');
+      if (r.applied) this.onDimensionTypeChange(this.cubeForm.dimensions[di]!);
+      return r;
+    }
     dim[rest[0]!] = value;
     return { applied: true };
   }
@@ -1361,15 +1379,23 @@ export class BiCubesComponent implements OnInit, OnDestroy {
         this.formError = `A hierarchy in dimension “${d.name.trim()}” needs a name (e.g. “H1”).`;
         return false;
       }
-      // Each named level needs a SOURCE: a property, an expression, or (time dims)
-      // a time function. A level with no source builds into a <UNDEFINED> crash.
-      const noSource = namedLevels.find(
-        (l) => !l.sourceProperty.trim() && !(l.sourceExpression ?? '').trim() && !(l.timeFunction ?? '').trim(),
-      );
+      // Each named level needs the source its Property/Expression choice names. Only
+      // that one is sent, so a leftover value of the other kind does not count. A
+      // time function is not a source: it splits up the time dimension's date field,
+      // and without one SCO fails to compile the cube (#5001).
+      const noSource = namedLevels.find((l) => this.levelSourceMissing(l));
       if (noSource) {
+        const where = `Level “${noSource.name.trim()}” in dimension “${d.name.trim()}”`;
         this.formError = isTime(d)
-          ? `Level “${noSource.name.trim()}” in dimension “${d.name.trim()}” needs a source: pick a source property or a time function.`
-          : `Level “${noSource.name.trim()}” in dimension “${d.name.trim()}” needs a source: choose a source property or enter a source expression.`;
+          ? `${where} needs a date field: pick its source property, or switch to Expression and enter one.`
+          : noSource.srcKind === 'expression'
+            ? `${where} needs a source expression: enter one, or switch to Property and pick one.`
+            : `${where} needs a source property: pick one, or switch to Expression and enter one.`;
+        return false;
+      }
+      const noTimeFn = isTime(d) ? namedLevels.find((l) => !(l.timeFunction ?? '').trim()) : undefined;
+      if (noTimeFn) {
+        this.formError = `Level “${noTimeFn.name.trim()}” in dimension “${d.name.trim()}” needs a time function (e.g. Year, MonthYear).`;
         return false;
       }
     }
@@ -1576,7 +1602,57 @@ export class BiCubesComponent implements OnInit, OnDestroy {
   }
 
   addLevel(di: number, hi: number): void {
-    this.cubeForm.dimensions[di].hierarchies[hi].levels.push(this.emptyLevel());
+    const dim = this.cubeForm.dimensions[di];
+    // A time dimension has ONE date field: a new level starts with it.
+    const dated = this.isTimeDimension(dim) ? this.datedLevel(dim) : undefined;
+    const level = dated
+      ? { ...this.emptyLevel(), srcKind: dated.srcKind, sourceProperty: dated.sourceProperty, sourceExpression: dated.sourceExpression }
+      : this.emptyLevel();
+    dim.hierarchies[hi].levels.push(level);
+  }
+
+  /** The level's chosen source — its property or its expression, whichever `srcKind` picks. */
+  private chosenSource(l: LevelForm): string {
+    return (l.srcKind === 'expression' ? l.sourceExpression ?? '' : l.sourceProperty ?? '').trim();
+  }
+
+  /** A named level whose chosen source (Property or Expression) is still empty. */
+  levelSourceMissing(l: LevelForm): boolean {
+    return !!l.name?.trim() && !this.chosenSource(l);
+  }
+
+  /** The first level of a dimension that has its chosen source filled in. */
+  private datedLevel(dim: DimForm): LevelForm | undefined {
+    return dim.hierarchies.flatMap((h) => h.levels).find((l) => !!this.chosenSource(l));
+  }
+
+  /**
+   * A time dimension reads ONE date field, which every level splits up with its
+   * time function (SCO keeps it on the dimension). Copy `from`'s source to every
+   * other level, so the levels can never disagree or leave the date out.
+   */
+  syncTimeSource(dim: DimForm, from: LevelForm): void {
+    if (!this.isTimeDimension(dim)) return;
+    for (const l of dim.hierarchies.flatMap((h) => h.levels)) {
+      if (l === from) continue;
+      l.srcKind = from.srcKind;
+      l.sourceProperty = from.sourceProperty;
+      l.sourceExpression = from.sourceExpression;
+    }
+  }
+
+  /** A user edit of a level's source in the form: apply it, then share it on a time dimension. */
+  onLevelSourceChange(dim: DimForm, l: LevelForm, field: 'srcKind' | 'sourceProperty' | 'sourceExpression', value: string): void {
+    if (field === 'srcKind') l.srcKind = value === 'expression' ? 'expression' : 'property';
+    else l[field] = value;
+    this.syncTimeSource(dim, l);
+    this.markDirty();
+  }
+
+  /** The dimension became a time dimension: share the date one of its levels already has. */
+  onDimensionTypeChange(dim: DimForm): void {
+    const dated = this.datedLevel(dim);
+    if (dated) this.syncTimeSource(dim, dated);
   }
 
   removeLevel(di: number, hi: number, li: number): void {

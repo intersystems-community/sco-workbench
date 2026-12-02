@@ -181,6 +181,9 @@
   margin-bottom: 2px;
 }
 
+.gs-link { color: #0066cc; text-decoration: underline; }
+.gs-link:hover { color: #004499; }
+
 .gs-prereq-item {
   display: flex;
   align-items: baseline;

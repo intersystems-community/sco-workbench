@@ -46,6 +46,8 @@ export default defineConfig({
           ...common,
           name: 'integration',
           include: ['test/integration/**/*.it.test.ts'],
+          // CI: end SCO's CSP sessions after each file, so the tier stays under the licence cap.
+          setupFiles: ['test/integration/helpers/release-sessions.ts'],
         },
       },
       {
@@ -53,6 +55,7 @@ export default defineConfig({
           ...common,
           name: 'e2e',
           include: ['test/e2e/**/*.e2e.test.ts'],
+          setupFiles: ['test/integration/helpers/release-sessions.ts'],
           // E2E flows chain many serial IRIS round-trips (create object → discover
           // → load rows → compile+build cube → create+query KPI). They legitimately
           // run longer than a single-feature integration test, and the scmodel

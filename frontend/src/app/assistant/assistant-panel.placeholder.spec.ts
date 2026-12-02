@@ -5,7 +5,7 @@ import { WorkbenchBridgeService, type FeatureKey } from '../core/workbench-bridg
 
 /**
  * The composer's animated placeholder is page-specific: the task typed after
- * "Ask the assistant to " comes from the list for the current feature page, and
+ * "Ask the Bot to " comes from the list for the current feature page, and
  * navigating to another page restarts the typewriter on that page's list.
  */
 function setup() {
@@ -37,7 +37,7 @@ describe('AssistantPanelComponent placeholder', () => {
     bridge.activeView.set('kpi');
     fixture.detectChanges();
     typeOutTask(KPI_TASK);
-    expect(fixture.componentInstance.placeholder()).toBe(`Ask the assistant to ${KPI_TASK}`);
+    expect(fixture.componentInstance.placeholder()).toBe(`Ask the Bot to ${KPI_TASK}`);
   });
 
   it('restarts on the new page list when the user navigates', () => {
@@ -49,7 +49,7 @@ describe('AssistantPanelComponent placeholder', () => {
     fixture.detectChanges();
     typeOutTask(INTEGRATION_TASK);
     expect(fixture.componentInstance.placeholder()).toBe(
-      `Ask the assistant to ${INTEGRATION_TASK}`,
+      `Ask the Bot to ${INTEGRATION_TASK}`,
     );
   });
 
@@ -62,6 +62,31 @@ describe('AssistantPanelComponent placeholder', () => {
       for (const list of Object.values(tasks[mode]!)) {
         expect(list.length).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it('every task reads as the end of "Ask the Bot to …": a lowercase verb first, an ellipsis last', () => {
+    const lists = (setup().fixture.componentInstance as unknown as { placeholderTasks: Record<string, Record<string, string[]>> }).placeholderTasks;
+    for (const [mode, pages] of Object.entries(lists)) {
+      for (const [page, tasks] of Object.entries(pages)) {
+        for (const task of tasks) {
+          expect(task, `${mode}/${page}`).toMatch(/^[a-z]/);
+          expect(task, `${mode}/${page}`).toMatch(/…$/);
+        }
+      }
+    }
+  });
+
+  it('the Business Processes examples are what its skill does on the page: draw the tree, test a node, read a run', () => {
+    const lists = (setup().fixture.componentInstance as unknown as { placeholderTasks: Record<string, Record<string, string[]>> }).placeholderTasks;
+    const guided = lists['guided']!['business-process']!.join(' | ');
+    expect(guided).toContain('SOP into a decision tree');
+    expect(guided).toContain('Switch');
+    expect(guided).toContain('testing a decision node');
+    expect(guided).toContain('took the No branch');
+    // Nothing from before the no-code editor: hand-written BPL, or processes "authored" elsewhere.
+    for (const mode of ['agent', 'guided']) {
+      expect(lists[mode]!['business-process']!.join(' ')).not.toMatch(/Business Process Language|authored|messages through|running production/);
     }
   });
 });

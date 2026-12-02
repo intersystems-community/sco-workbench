@@ -1,0 +1,54 @@
+.pd-backdrop {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(15, 20, 30, 0.35);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.pd-modal {
+  width: min(680px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
+  background: var(--db-surface); border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+.pd-head { display: flex; align-items: center; gap: 10px; padding: 16px 20px 8px; }
+.pd-title { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; }
+.pd-body { padding: 4px 20px 8px; overflow-y: auto; }
+.pd-section { margin: 12px 0; }
+.pd-section__title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--db-text-secondary); margin: 0 0 6px; }
+/* A node's line: its name, then its text wrapping in its own column (a hanging indent). The
+   name ends with a no-break space, so the line still reads "Node 2 Wording changed". */
+.pd-node-item { display: flex; gap: 2px; }
+.pd-node-item > strong { flex: none; }
+.pd-node-item__text { flex: 1; min-width: 0; }
+.pd-section__count { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.pd-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 3px; }
+.pd-list--plain { list-style: none; }
+/* A line led by an icon (⚠, ⛔, ✓): the text wraps under itself, not under the icon. */
+.pd-icon-item { display: flex; gap: 6px; }
+.pd-icon-item__icon { flex: none; }
+.pd-icon-item__text { flex: 1; min-width: 0; }
+/* What will happen in SCO: numbered steps, joined by a thin line. */
+.pd-steps { list-style: none; counter-reset: pd-step; margin: 0; padding: 2px 0 0 18px; display: flex; flex-direction: column; gap: 10px; }
+.pd-steps > li { counter-increment: pd-step; position: relative; display: flex; gap: 10px; font-size: 13px; line-height: 1.5; }
+.pd-steps > li::before {
+  content: counter(pd-step); flex: none; width: 20px; height: 20px; margin-top: 0; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: #e8f0fb; color: #0057ad; font-size: 11px; font-weight: 600; line-height: 1;
+}
+.pd-steps > li:not(:last-child)::after { content: ''; position: absolute; left: 9.5px; top: 22px; bottom: -10px; width: 1px; background: #d5dde8; }
+.pd-warn { color: var(--db-warn); }
+.pd-blocker { color: var(--db-danger); }
+/* The setup page link in a blocker (the AI Assistant's credentials): the blocker's colour, underlined. */
+.pd-doc-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+.pd-doc-link:hover { text-decoration-thickness: 2px; }
+.pd-check { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--db-text); font-size: 12.5px; }
+.pd-step--ok { color: #1e6b34; }
+.pd-step--failed { color: var(--db-danger); }
+.pd-step--rolled-back { color: var(--db-warn); }
+.pd-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--db-border); }
+.pd-choice { border: 1px solid var(--db-border, #d0d7de); border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.pd-choice .pd-check { margin-left: 0; }
+.pd-choice legend { padding: 0 4px; }
+/* A node's windows (bp-modal.ts): what its SQL means, and a test run with a table of rows. */
+.pd-modal--wide { width: min(860px, 100%); }
+/* Never sideways: a hidden hint near the edge would otherwise add a horizontal scrollbar. */
+.pd-body--modal { padding-bottom: 18px; overflow-x: hidden; }
+/* A section title with its ⓘ: the title's own bottom margin moves to the row. */
+.pd-section__head { margin: 0 0 6px; }
+.pd-section__head .pd-section__title { margin: 0; }

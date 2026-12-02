@@ -63,6 +63,28 @@ describe('parseCubeClass round-trip', () => {
     expect(levels[0]!.sourceProperty).toBe('orderDate');
   });
 
+  it('pushes a time dimension sourceExpression back down onto every level', () => {
+    const exprDef: CubeDefinition = {
+      cubeName: 'ExprTimeCube',
+      sourceClass: 'X.Y',
+      dimensions: [{
+        name: 'DateD',
+        type: 'time',
+        hierarchies: [{
+          name: 'H1',
+          levels: [
+            { name: 'Year', sourceExpression: '%source.plannedEndDate', timeFunction: 'Year', factNumber: 2 },
+            { name: 'Month', sourceExpression: '%source.plannedEndDate', timeFunction: 'MonthYear', factNumber: 3 },
+          ],
+        }],
+      }],
+      measures: [],
+    };
+    const levels = parseCubeClass(generateCubeClass(exprDef))!.dimensions![0]!.hierarchies[0]!.levels;
+    expect(levels.map((l) => l.sourceExpression)).toEqual(['%source.plannedEndDate', '%source.plannedEndDate']);
+    expect(levels.every((l) => l.sourceProperty === undefined)).toBe(true);
+  });
+
   it('parses a data dimension level with sourceProperty + nullReplacement', () => {
     const parsed = parseCubeClass(generateCubeClass(def))!;
     const regionDim = parsed.dimensions!.find((d) => d.name === 'RegionD')!;

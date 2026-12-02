@@ -1,3 +1,4 @@
+import type { UiItem } from './models';
 /**
  * Tool-call label & result formatting for the assistant timeline.
  *
@@ -124,4 +125,18 @@ export function pretty(v: unknown): string {
 /** Return true if the tool input has any renderable content for the disclosure. */
 export function hasInput(input: unknown): boolean {
   return input !== undefined && input !== null && Object.keys(input as object).length > 0;
+}
+
+/**
+ * Which step a tool result belongs to: the running step of that call (tools run in
+ * parallel finish in any order, so "the latest running step" can be another tool's);
+ * with no id (an older backend), the most recent running step. -1: none.
+ */
+export function pendingStepIndex(items: readonly UiItem[], toolId?: string): number {
+  const byId = !!toolId && items.some((it) => it.kind === 'step' && it.toolId === toolId);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!;
+    if (it.kind === 'step' && it.status === 'running' && (!byId || it.toolId === toolId)) return i;
+  }
+  return -1;
 }

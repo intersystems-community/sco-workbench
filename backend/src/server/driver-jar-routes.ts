@@ -5,7 +5,7 @@ import type { Env } from '../config/env.js';
 import type { IrisServices } from '../iris/index.js';
 import { putFileToIris, fileExistsInIris } from '../iris/file-ops.js';
 import { toIrisError } from '../iris/normalize-error.js';
-import { ValidationError } from '../iris/iris-error.js';
+import { IrisProtocolError, ValidationError } from '../iris/iris-error.js';
 
 /**
  * Data Integration → stage a SQL source's JDBC driver JAR into the IRIS container.
@@ -48,6 +48,21 @@ const DB_DRIVER_JAR: Record<string, string | null> = {
   PostgreSQL: 'postgresql-42.7.13.jar',
 };
 
+/**
+ * Where the driver goes inside the IRIS container: JDBC_POSTGRESQL_DRIVER_DIR when set,
+ * else a `jdbc` folder in IRIS's manager directory. IRIS owns that directory, so it can
+ * always write there (on a durable %SYS it is the durable copy, e.g. /external/dur/mgr/,
+ * and survives restarts) — unlike the install tree, which current SCO images ship
+ * read-only (/usr/irissys/dev/java/lib: dr-xr-xr-x), so a write there fails with #5005.
+ */
+export function driverDir(iris: IrisServices, env: Env): string {
+  const configured = env.JDBC_POSTGRESQL_DRIVER_DIR.trim();
+  if (configured) return configured;
+  const mgr = String(iris.native.callValue('%SYSTEM.Util', 'ManagerDirectory') ?? '').trim();
+  if (!mgr.startsWith('/')) throw new IrisProtocolError(`SCO did not report its manager directory (got "${mgr}"); set JDBC_POSTGRESQL_DRIVER_DIR.`);
+  return posixPath.join(mgr, 'jdbc');
+}
+
 export function createDriverJarRouter(iris: IrisServices, env: Env): Router {
   const router = Router();
 
@@ -66,7 +81,7 @@ export function createDriverJarRouter(iris: IrisServices, env: Env): Router {
       // A known type with no JAR to stage (IRIS) — nothing to push, no classpath.
       if (!jar) return res.json({ ok: true, irisPath: '' });
 
-      const irisPath = posixPath.join(env.JDBC_POSTGRESQL_DRIVER_DIR, jar);
+      const irisPath = posixPath.join(driverDir(iris, env), jar);
       // Idempotent: skip the push if the JAR is already staged in the container.
       if (fileExistsInIris(iris.native, irisPath)) return res.json({ ok: true, irisPath });
 
@@ -74,7 +89,7 @@ export function createDriverJarRouter(iris: IrisServices, env: Env): Router {
       putFileToIris(iris.native, { irisPath, bytes });
       return res.json({ ok: true, irisPath });
     } catch (err) {
-      return next(err instanceof ValidationError ? err : toIrisError(err, { op: 'stage JDBC driver' }));
+      return next(err instanceof ValidationError || err instanceof IrisProtocolError ? err : toIrisError(err, { op: 'stage JDBC driver' }));
     }
   });
 

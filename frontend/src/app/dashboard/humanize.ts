@@ -8,7 +8,7 @@
  * Acronyms kept fully upper-case rather than Title-cased (spec M1 allow-list).
  * MUST stay in lockstep with the backend twin `humanize-label.ts::ACRONYMS`, so a
  * chart title reads the same as the dropdown. The shared fixture
- * `ci/humanize-lockstep.json` guards this: both specs assert this set equals the
+ * `shared/fixtures/humanize-lockstep.json` guards this: both specs assert this set equals the
  * fixture's, so adding an acronym to one side without the other fails a test.
  */
 export const ACRONYMS = new Set(['UID', 'ID', 'URL', 'SCAC', 'SLA', 'BOM', 'KPI']);
@@ -43,7 +43,7 @@ export function humanizeField(name: string): string {
  * labelled "Cube". "Cube" is stripped only when it is a distinct trailing word AND
  * something else remains, so the degenerate name `Cube` is left intact (never
  * emptied). Kept separate from `humanizeField` (not folded into it) because
- * `humanizeField` is byte-locked to the backend twin via `ci/humanize-lockstep.json`;
+ * `humanizeField` is byte-locked to the backend twin via `shared/fixtures/humanize-lockstep.json`;
  * the acronym-run split is a cube-picker nicety, not part of that contract.
  * Display-ONLY: the raw `cubeName` stays the option value / selection key.
  */

@@ -11,7 +11,7 @@
 
 /* ── Sidebar ─────────────────────────────────────────────────── */
 .sidebar {
-  width: 200px;
+  width: 225px;
   flex-shrink: 0;
   /* A lighter slate than the near-black it was (#272729). Originally to keep the
      InterSystems logo's navy half legible; the logo has since gone, but the slate
@@ -123,15 +123,40 @@
 /* Children sit indented under their heading, one step smaller than a top-level
    page so the hierarchy is readable at a glance. */
 .nav-item--child {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   padding: 6px 20px 6px 32px;
   font-size: 15px;
   color: #aaaaaa;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nav-item__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Needed because .nav-item--child is declared after .nav-item--active and would
    otherwise win the (equal-specificity) colour on the selected child. */
 .nav-item--child.nav-item--active {
   color: #ffffff;
+}
+
+/* "New" / release badge pill shown to the right of a nav item label. */
+.nav-badge {
+  flex-shrink: 0;
+  padding: 0px 3px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border-radius: 4px;
+  background: var(--db-accent, #0066cc);
+  color: #fff;
+  line-height: 1.6;
 }
 
 /* ── Main content ────────────────────────────────────────────── */

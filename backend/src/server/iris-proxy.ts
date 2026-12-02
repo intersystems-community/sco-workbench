@@ -32,7 +32,7 @@ import type { Env } from '../config/env.js';
 const EXPOSE_HEADERS = 'totalcount,returncount,pageindex,pagesize,orderby';
 
 /** Our own API namespaces, which must NOT be proxied to IRIS. */
-const LOCAL_API_PREFIXES = ['/api/agent', '/api/sessions', '/api/cubes', '/api/kpi-drafts', '/api/data-browser', '/api/data-integration', '/api/dashboard', '/api/issues', '/api/sample-data', '/api/preflight'] as const;
+const LOCAL_API_PREFIXES = ['/api/agent', '/api/sessions', '/api/cubes', '/api/kpi-drafts', '/api/data-browser', '/api/data-integration', '/api/dashboard', '/api/issues', '/api/sample-data', '/api/preflight', '/api/processes', '/api/ai-assistant'] as const;
 
 /** Node socket error codes that mean a timeout rather than a hard refusal. */
 const TIMEOUT_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'ESOCKETTIMEDOUT']);

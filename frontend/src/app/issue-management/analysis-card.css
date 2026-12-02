@@ -1,0 +1,117 @@
+:host { display: block; }
+
+.ac-card {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  background: #ffffff;
+  border: 1px solid #e3e6ea;
+  border-radius: 10px;
+}
+
+.ac-eyebrow {
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #8e8e93;
+}
+
+.ac-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #1d1d1f; }
+.ac-text { margin: 0; font-size: 13px; line-height: 1.6; color: #3a3a3c; }
+
+.ac-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #6b7785;
+}
+.ac-why { margin-top: 14px; }
+
+.ac-reco {
+  margin: 4px 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1d1d1f;
+}
+.ac-reco--muted { font-size: 15px; color: #3a3a3c; }
+.ac-meta { margin: 0 0 4px; font-size: 12px; color: #6b7785; }
+.ac-closed { margin-top: 8px; }
+
+.ac-failed {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #8a1c1c;
+  background: #fdecea;
+  border-radius: 8px;
+}
+
+.ac-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #3a3a3c;
+  background: #f3f5f8;
+  border-radius: 6px;
+}
+.ac-note--error { color: #8a1c1c; background: #fdecea; }
+
+.ac-link {
+  margin-left: 6px;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #0066cc;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.ac-link:hover { text-decoration: underline; }
+
+.ac-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ac-select {
+  min-width: 200px;
+  max-width: 320px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: #1d1d1f;
+  background: #ffffff;
+  border: 1px solid #c9ced6;
+  border-radius: 8px;
+}
+
+.ac-btn {
+  padding: 7px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #555;
+  background: #ffffff;
+  border: 1px solid #d0d0d0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ac-btn:hover:not(:disabled) { background: #f0f0f0; }
+.ac-btn--primary { color: #0066cc; border-color: #0066cc; }
+.ac-btn--primary:hover:not(:disabled) { background: #eef5fd; }
+.ac-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ac-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

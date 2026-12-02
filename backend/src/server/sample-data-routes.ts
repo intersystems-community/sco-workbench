@@ -38,6 +38,8 @@ import {
   type ScDataLoadDeps,
 } from '../iris/sc-data-load-ops.js';
 import { toIrisError } from '../iris/normalize-error.js';
+import { logRefreshRequest, requestContextRefresh, type RefreshRequestResult } from '../ai-assistant/context-refresh.js';
+import { log } from '../util/log.js';
 import {
   IrisAuthError,
   IrisTimeoutError,
@@ -138,7 +140,22 @@ interface SampleLoadResponse {
   ok: boolean;
 }
 
-export function createSampleDataRouter(sampleDataDir: string, iris: ScDataLoadDeps): Router {
+/**
+ * Called after a load that added rows, so SCO refreshes its AI context (design §14.3).
+ * Best-effort by contract: it never throws, and its outcome never changes the load's
+ * answer. Injectable so tests can observe it.
+ */
+export type RowsAddedHook = (iris: ScDataLoadDeps, folder: string, totalRows: number) => Promise<RefreshRequestResult | void>;
+
+/** The default hook: file a `sample-data` AI context refresh request in SCO. */
+export const requestRefreshAfterLoad: RowsAddedHook = (iris, folder, totalRows) =>
+  requestContextRefresh(iris.native, 'sample-data', `${folder}: ${totalRows} rows added`);
+
+export function createSampleDataRouter(
+  sampleDataDir: string,
+  iris: ScDataLoadDeps,
+  onRowsAdded: RowsAddedHook = requestRefreshAfterLoad,
+): Router {
   const router = Router();
 
   /**
@@ -341,6 +358,17 @@ export function createSampleDataRouter(sampleDataDir: string, iris: ScDataLoadDe
         // say so rather than show a green "done".
         ok: tables.length > 0 && tables.every((t) => t.ok) && !aborted,
       };
+      if (body.totalRows > 0) {
+        // The rows are in once the load returns, so the AI context refresh can start
+        // now. It must never fail (or delay) the load's own answer.
+        try {
+          const r = await onRowsAdded(iris, folder, body.totalRows);
+          if (r) logRefreshRequest(`sample data ${folder}`, r);
+        } catch (err) {
+          // best-effort by contract
+          log.warn('ai-context', `refresh after sample data ${folder} was not requested: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
       return res.json(body);
     } catch (err) {
       return next(toIrisError(err, { op: 'sample data load' }));

@@ -1,0 +1,177 @@
+<section class="sp" aria-label="Run SQL preview">
+  @if (dirty()) { <p class="bp-alert bp-alert--warn">You have unsaved changes. Save first: the SQL is previewed against the saved tree.</p> }
+
+  <!-- What to test on — the record and the reference time — then Run. -->
+  <div class="sp-form" role="group" aria-label="Test on">
+    <div class="sp-form__field sp-form__field--record">
+      <span class="sp-form__label" aria-hidden="true" [title]="'The ' + boundType() + ' the test runs on, as if it were the impacted object of an issue.'">{{ recordLabel() }}</span>
+      <app-record-picker class="sp-record" testId="run-on" [label]="recordLabel()" [records]="records()" [value]="record()" [loading]="recordsLoading()"
+        [placeholder]="recordsEmpty() ? 'no ' + boundType() + ' records yet: stand-in values' : boundType() + ' uid, e.g. the newest issue’s'"
+        (valueChange)="onRecordInput($event)" (search)="onRecordSearch($event)" />
+    </div>
+    <!-- Reference time: "Now" shows no date (each Test uses SCO's clock when it runs); "Pick a time" shows the date to use. -->
+    <div class="sp-form__field" role="group" aria-labelledby="sp-asof-label">
+      <span class="sp-form__label" id="sp-asof-label">Reference time <span class="sp-form__label-note">SCO time</span></span>
+      <div class="sp-form__controls">
+        <div class="sp-seg" role="radiogroup" aria-labelledby="sp-asof-label">
+          <button type="button" role="radio" class="sp-seg__opt" data-testid="as-of-now" [class.sp-seg__opt--on]="!asOfTouched()" [attr.aria-checked]="!asOfTouched()"
+            (click)="useNow()" data-tooltip-pos="below" data-tooltip-align="end" data-tooltip="Each Test runs at SCO's current time, read when it runs (what GETDATE() returns then)">Now</button>
+          <button type="button" role="radio" class="sp-seg__opt" data-testid="as-of-custom" [class.sp-seg__opt--on]="asOfTouched()" [attr.aria-checked]="asOfTouched()"
+            (click)="pickTime()" data-tooltip-pos="below" data-tooltip-align="end" data-tooltip="Run as if it were another time, for example to check a decision about today on a past or future day">Pick a time</button>
+        </div>
+        @if (asOfTouched()) {
+          <input class="bp-input sp-asof" type="datetime-local" data-testid="as-of" aria-label="Reference time, in SCO's local time" [value]="asOf()" (input)="onAsOfInput($any($event.target).value)" />
+        }
+      </div>
+    </div>
+    @if (testHint()) { <p class="bp-hint sp-form__warn" data-testid="test-hint" role="status">{{ testHint() }}</p> }
+    <div class="sp-form__foot">
+      <!-- Every query the run executes: it opens below the form, so Run stays where it is. -->
+      <button type="button" class="sp-sqltoggle" data-testid="preview-sql-toggle" [class.sp-sqltoggle--open]="sqlOpen()" [attr.aria-expanded]="sqlOpen()" aria-controls="sp-runsql-body" (click)="sqlOpen.set(!sqlOpen())">
+        <svg class="sp-sqltoggle__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+        <span class="sp-sqltoggle__title">SQL this preview runs</span>
+        <span class="sp-sqltoggle__meta" data-testid="preview-sql-count">{{ runQueryCount() }} quer{{ runQueryCount() === 1 ? 'y' : 'ies' }}</span>
+        @if (evidenceEdited()) { <span class="bp-badge bp-badge--warn" data-testid="evidence-edited">rows SQL edited</span> }
+      </button>
+      <button type="button" class="bp-btn bp-btn--primary sp-form__run" data-testid="run-preview" [disabled]="!canTest()" (click)="run()"
+        data-tooltip-align="end" [attr.data-tooltip]="marksTested() ? 'Run it on this record at the reference time, and mark the decision tested' : 'Run it on this record at the reference time'">
+        @if (busy() === 'run') { <span class="bp-spinner" aria-hidden="true"></span> Running… } @else {
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z"/></svg> Run
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (sqlOpen()) {
+    <div class="sp-sqlpanel" id="sp-runsql-body" data-testid="preview-sql" role="region" aria-label="SQL this preview runs">
+      @for (q of answerQueries(); track q.i) {
+        <div class="sp-sql" [attr.data-answer]="q.i">
+          <!-- No summary here: the decision SQL's plain words are in the window of the ⓘ on its SQL. -->
+          <span class="bp-label">{{ q.title }}</span>
+          <app-sql-code data-testid="preview-answer-sql" [sql]="q.sql" [label]="q.title" [values]="valuesOf(q.params)" [standIns]="standIns()" [parameters]="parameters()" />
+        </div>
+      }
+
+      @if (hasEvidenceSql()) {
+        <div class="sp-sql" data-testid="evidence-sql">
+          <div class="sp-rows-head">
+            <span class="bp-label">Rows SQL</span>
+            @if (!evidenceEditing()) {
+              <button type="button" class="bp-icon-btn bp-icon-btn--sm" data-testid="evidence-edit" [disabled]="ro() || !!busy() || dirty()" (click)="startEditEvidence()"
+                data-tooltip-pos="below" data-tooltip-align="start" [attr.data-tooltip]="ro() ? builtInHint : 'Edit which rows are shown (never changes the answer)'" aria-label="Edit rows SQL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+            }
+            @if (evidenceEdited()) {
+              <button type="button" class="bp-icon-btn bp-icon-btn--sm" data-testid="evidence-reset" [disabled]="ro() || !!busy() || dirty()" (click)="resetEvidence()"
+                data-tooltip-pos="below" data-tooltip-align="start" [attr.data-tooltip]="ro() ? builtInHint : 'Reset to the rows SQL derived from the decision'" aria-label="Reset rows SQL to derived"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
+            }
+          </div>
+          @if (evidenceSaved()) { <p class="bp-hint" data-testid="evidence-saved" role="status">Saved. Run again to see the rows it finds.</p> }
+          @if (rowsWhat(); as w) {
+            <p class="sp-what" data-testid="rows-what">{{ w.text | withNodeNames }}</p>
+          }
+          @if (evidenceEditing()) {
+            <div class="sp-edit" data-testid="evidence-editor">
+              <app-sql-editor [value]="evidenceSql()" label="Rows SQL" testId="evidence-text" [parameters]="parameters()" (valueChange)="evidenceText.set($event)" />
+              <div class="bp-row sp-edit__actions" data-testid="evidence-actions">
+                <button type="button" class="bp-btn bp-btn--primary" data-testid="evidence-save" [disabled]="!!busy() || !evidenceText().trim()" (click)="saveEvidence()">{{ busy() === 'save' ? 'Saving…' : 'Save' }}</button>
+                <button type="button" class="bp-btn bp-btn--ghost" (click)="evidenceEditing.set(false)">Cancel</button>
+              </div>
+            </div>
+          } @else {
+            <app-sql-code [sql]="evidenceSql()" label="Rows SQL" [values]="valuesOf(evidenceParams())" [standIns]="standIns()" [parameters]="parameters()" />
+          }
+        </div>
+      }
+
+      @for (o of outputSql(); track o.name) {
+        <div class="sp-sql" [attr.data-testid]="'output-sql-' + o.name">
+          <div class="bp-label">Output {{ o.name }}</div>
+          @if (o.what; as w) {
+            <p class="sp-what" data-testid="output-what">{{ w.text | withNodeNames }}</p>
+          }
+          <app-sql-code [sql]="o.sql" [label]="'Output ' + o.name" [values]="valuesOf(o.params)" [standIns]="standIns()" [parameters]="parameters()" />
+        </div>
+      }
+    </div>
+  }
+
+  @if (preview(); as p) {
+    @if (noData(); as nd) {
+      <div class="bp-alert bp-alert--warn sp-offpath" role="note" data-testid="no-data">
+        <p class="sp-offpath__head"><strong>{{ nd.headline | withNodeNames }}</strong>@if (justTested()) {&ngsp;<span class="bp-badge bp-badge--ok" data-testid="tested-badge" data-tooltip="Every analysis runs this SQL">Tested</span> }</p>
+        <dl class="sp-offpath__grid">
+          <dt>What was checked</dt><dd data-testid="no-data-checked">{{ nd.checked }}</dd>
+          <dt>What wasn't</dt><dd data-testid="no-data-not-checked">{{ nd.notChecked }}</dd>
+        </dl>
+        <p class="bp-hint">{{ formatMs(p.ms) }} · reference time {{ p.asOf }} (SCO time)</p>
+
+      </div>
+    } @else {
+      <div class="sp-result" [class.sp-result--odd]="p.outcome !== 'edge'" data-testid="preview-result">
+        <strong>Result</strong> {{ resultLine() }} <span class="bp-muted">· {{ formatMs(p.ms) }}</span>
+        @if (justTested()) { <span class="bp-badge bp-badge--ok sp-result__tested" data-testid="tested-badge" data-tooltip="Every analysis runs this SQL" data-tooltip-align="end">Tested</span> }
+      </div>
+    }
+    <!-- Which record and time it ran on, and why: said once. -->
+    @if (p.target; as t) {
+      <p class="bp-hint sp-target" data-testid="preview-target">{{ t.note | withNodeNames }}</p>
+    } @else if (!p.noData) {
+      <p class="bp-hint sp-target" data-testid="preview-target">Ran on {{ p.record }}. Using {{ p.asOf }} as the reference time for this decision test (SCO time).</p>
+    }
+    @if (offPath(); as off) {
+      <div class="bp-alert bp-alert--warn sp-offpath" role="note" data-testid="off-path">
+        <p class="sp-offpath__head"><strong>{{ off.headline | withNodeNames }}</strong></p>
+        <p class="sp-offpath__where" data-testid="off-path-detail">{{ off.detail | withNodeNames }}</p>
+      </div>
+    }
+    @if (p.ancestors.length) {
+      <div class="bp-label" data-testid="ancestors-title">Decision values above {{ nodeRefOf(nodeId()) }} on this record</div>
+      <ul class="sp-params">
+        @for (a of p.ancestors; track a.nodeId) {
+          <li>{{ a.nodeId | nodeName }} · {{ a.label | withNodeNames }} = <span class="bp-mono">{{ ancestorValue(a.value) }}</span>@if (standIns().has(a.value)) {&ngsp;<span class="bp-badge bp-badge--warn">stand-in</span> }@if (a.edgeLabel) { → {{ a.edgeLabel }} }@if (!a.leadsHere) {&ngsp;<span class="bp-badge bp-badge--warn">takes another branch</span> }</li>
+        }
+      </ul>
+    }
+    @if (p.clauses?.length) {
+      <div class="bp-label">Clauses <span class="bp-muted">(every clause runs here; a real run stops once the result is decided)</span></div>
+      @for (c of p.clauses; track c.clause) {
+        <div class="sp-clause" [attr.data-clause]="c.clause">
+          <span>{{ c.clause }}. {{ c.text | withNodeNames }} = <strong>{{ c.value === '1' ? 'yes' : c.value === '0' ? 'no' : '(no value)' }}</strong></span>
+          @if (c.skippedAtRunTime) {
+            <span class="bp-badge" data-testid="clause-skipped" title="The clauses before it already decide the answer, so a real run does not run this one.">a run skips this: earlier clauses decide</span>
+          }
+          @if (c.error) { <p class="bp-hint bp-hint--error">{{ c.error | withNodeNames }}</p> }
+        </div>
+      }
+    }
+    @if (p.answer.error) { <p class="bp-alert bp-alert--error">{{ p.answer.error | withNodeNames }}</p> }
+    @if (p.evidence; as ev) {
+      <div class="sp-rows-head">
+        <span class="bp-label">Rows ({{ ev.total ?? ev.rows.length }})</span>
+      </div>
+      @if (ev.error) { <p class="bp-hint bp-hint--error">{{ ev.error | withNodeNames }}</p> }
+      @if (ev.rows.length) {
+        <div class="sp-rows">
+          <table class="bp-table" data-testid="evidence">
+            <thead><tr>@for (c of ev.columns; track c) { <th scope="col">{{ c }}</th> }</tr></thead>
+            <tbody>
+              @for (row of ev.rows; track $index) { <tr>@for (c of ev.columns; track c) { <td>{{ cell(row, c) }}</td> }</tr> }
+            </tbody>
+          </table>
+        </div>
+      } @else if (!ev.error) { <p class="bp-hint">No rows.</p> }
+    }
+    @if (outputs().length) {
+      <div class="bp-label">Outputs</div>
+      <ul class="sp-params">
+        @for (o of outputs(); track o[0]) { <li><span class="bp-mono">{{ o[0] }} = {{ o[1] }}</span></li> }
+      </ul>
+    }
+    @for (w of p.warnings; track $index) { <p class="bp-alert bp-alert--warn">{{ w }}</p> }
+    @for (n of flagNotes(); track n.code) {
+      <p class="bp-alert" [class.bp-alert--warn]="n.tone === 'warn'" [class.bp-alert--error]="n.tone === 'error'" [class.bp-alert--info]="n.tone === 'info'" [attr.data-flag]="n.code">{{ n.text | withNodeNames }}</p>
+    }
+  }
+
+  @if (error()) { <p class="bp-alert bp-alert--error" role="alert" data-testid="preview-error">{{ error() | withNodeNames }}</p> }
+</section>

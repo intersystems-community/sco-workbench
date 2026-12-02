@@ -137,12 +137,88 @@ function migrate(db: Database.Database): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_tool_audit_session ON tool_audit(session_id);
+
+    -- No-code issue-analysis business processes (design §12.1). AUTOINCREMENT so a
+    -- case id is never reused: generated classes are named after it, and a deleted
+    -- case's revisions and RunSteps keep pointing at its id.
+    CREATE TABLE IF NOT EXISTS process_cases (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_uid        TEXT NOT NULL UNIQUE,   -- GUID embedded in the generated class (ownership proof)
+      item_name       TEXT NOT NULL,
+      state           TEXT NOT NULL,          -- 'draft'|'deploying'|'deployed'|'failed'|'deleted'
+      definition_json TEXT NOT NULL,
+      logic_json      TEXT NOT NULL,          -- confirmed NodeLogic by node id
+      drafts_json     TEXT NOT NULL,          -- generated, previewed, not yet confirmed
+      current_rev     INTEGER,                -- the revision SCO runs, after a successful deploy
+      ever_deployed   INTEGER NOT NULL DEFAULT 0,
+      built_in        INTEGER NOT NULL DEFAULT 0, -- the shipped sample: read-only (duplicate it to change it)
+      last_error      TEXT,
+      created_at      TEXT NOT NULL,
+      updated_at      TEXT NOT NULL,
+      deleted_at      TEXT
+    );
+
+    -- One row per successful deploy: the rollback source, drift reference, and the
+    -- tree a past run is overlaid on (RunStep carries rev).
+    CREATE TABLE IF NOT EXISTS process_revisions (
+      case_id         INTEGER NOT NULL REFERENCES process_cases(id),
+      rev             INTEGER NOT NULL,
+      definition_json TEXT NOT NULL,
+      logic_json      TEXT NOT NULL,
+      spec_json       TEXT NOT NULL,
+      bpl_source      TEXT NOT NULL,
+      source_sha      TEXT NOT NULL,
+      system_version  INTEGER NOT NULL,
+      pool_size       INTEGER NOT NULL,
+      sql_generator   TEXT NOT NULL,
+      deployed_at     TEXT NOT NULL,
+      PRIMARY KEY (case_id, rev)
+    );
+
+    -- Every executor step, for every deploy / delete / upgrade attempt.
+    CREATE TABLE IF NOT EXISTS deploy_log (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_id    INTEGER,
+      deploy_id  TEXT NOT NULL,
+      op         TEXT NOT NULL,
+      status     TEXT NOT NULL,
+      detail     TEXT NOT NULL,
+      ms         INTEGER NOT NULL,
+      at         TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_deploy_log_case ON deploy_log(case_id);
+
+    -- The system-class sources each Workbench release installed, so an upgrade can
+    -- roll back to the previous version's sources (design §12.6).
+    -- One-time facts about this Workbench database (e.g. that the sample business
+    -- process was created once, so deleting it does not bring it back).
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS system_class_sources (
+      version      INTEGER NOT NULL,
+      class_name   TEXT NOT NULL,
+      source       TEXT NOT NULL,
+      installed_at TEXT NOT NULL,
+      PRIMARY KEY (version, class_name)
+    );
   `);
 
   // Migration for pre-existing DBs that lack sdk_session_id.
   const cols = db.prepare(`PRAGMA table_info(sessions)`).all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === 'sdk_session_id')) {
     db.exec(`ALTER TABLE sessions ADD COLUMN sdk_session_id TEXT`);
+  }
+
+  // Migration for pre-existing DBs that lack process_cases.built_in: the sample
+  // already there (process/sample-process.ts SAMPLE_ITEM_NAME) becomes the built-in.
+  const caseCols = db.prepare(`PRAGMA table_info(process_cases)`).all() as Array<{ name: string }>;
+  if (!caseCols.some((c) => c.name === 'built_in')) {
+    db.exec(`ALTER TABLE process_cases ADD COLUMN built_in INTEGER NOT NULL DEFAULT 0`);
+    db.exec(`UPDATE process_cases SET built_in = 1 WHERE item_name = 'SampleLateSupplyShipment'`);
   }
 
   // Migration for pre-existing DBs that lack messages.display_text.

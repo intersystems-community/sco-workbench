@@ -1,4 +1,5 @@
-<div class="im-shell">
+<!-- An open issue takes the full width (the categories come back with "Back"), like the Business Processes Test and Runs tabs. -->
+<div class="im-shell" [class.im-shell--detail]="!!selectedIssue()">
 
   <!-- ── Left nav ─────────────────────────────────────── -->
   <nav class="im-nav">
@@ -207,8 +208,14 @@
           <p class="im-detail-text">{{ selectedIssue()!.issueData }}</p>
         </div>
 
+        <app-analysis-card *ngIf="sections().card"
+                           [issue]="selectedIssue()!"
+                           [processes]="analysisProcesses()"
+                           (issueRefreshed)="onIssueRefreshed($event)"
+                           (issueClosed)="onIssueClosed($event)"></app-analysis-card>
+
         <button class="im-next-tile" type="button"
-                *ngIf="!selectedIssue()!.issueData && !loadingIssue()"
+                *ngIf="sections().whatNow"
                 (click)="openBusinessProcess()">
           <span class="im-next-tile-title">What now? How can we solve this problem?</span>
           <span class="im-next-tile-text">
@@ -217,7 +224,7 @@
           <span class="im-next-tile-cta">Go to Business Process →</span>
         </button>
 
-        <div class="im-detail-section" *ngIf="selectedIssue()!.resolutionNote">
+        <div class="im-detail-section" *ngIf="sections().resolution">
           <div class="im-section-eyebrow">RESOLUTION</div>
           <p class="im-detail-text">{{ selectedIssue()!.resolutionNote }}</p>
         </div>

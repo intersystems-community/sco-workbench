@@ -27,21 +27,26 @@ describe('bandOf', () => {
     expect(bandOf('   ')).toBeNull();
   });
 
-  it('bands 0 as Low but keeps it distinct from absent', () => {
-    expect(bandOf(0)).toBe('Low');
-    expect(bandOf('0')).toBe('Low');
+  it('uses the KPI scale — 1 is MOST critical: 1–2 High, 3 Medium, 4–5 Low', () => {
+    // The KPI form offers "1 — Most critical", "2 — High", "3 — Medium", "4 — Low",
+    // "5 — Least critical"; a KPI raised at "3 — Medium" must show as Medium here.
+    expect(bandOf(1)).toBe('High');
+    expect(bandOf(2)).toBe('High');
+    expect(bandOf(3)).toBe('Medium');
+    expect(bandOf(4)).toBe('Low');
+    expect(bandOf(5)).toBe('Low');
   });
 
-  it('severity is an OPEN integer — anything at or above 3 is High', () => {
-    expect(bandOf(3)).toBe('High');
-    expect(bandOf(9)).toBe('High');
-    expect(bandOf(1000)).toBe('High');
-    expect(bandOf(2)).toBe('Medium');
-    expect(bandOf(-4)).toBe('Low');
+  it('bands values beyond the 1–5 scale at its nearest end, and keeps 0 distinct from absent', () => {
+    expect(bandOf(0)).toBe('High');
+    expect(bandOf('0')).toBe('High');
+    expect(bandOf(-4)).toBe('High');
+    expect(bandOf(9)).toBe('Low');
+    expect(bandOf(1000)).toBe('Low');
   });
 
   it('numeric strings band; junk does not', () => {
-    expect(bandOf('2')).toBe('Medium');
+    expect(bandOf('3')).toBe('Medium');
     expect(bandOf('high')).toBeNull();
     expect(bandOf(Number.NaN)).toBeNull();
     expect(bandOf({})).toBeNull();
@@ -50,9 +55,9 @@ describe('bandOf', () => {
 
 describe('bandFilter', () => {
   it('maps a band to SCO range syntax, open at the ends', () => {
-    expect(bandFilter('High')).toBe('3..');
-    expect(bandFilter('Medium')).toBe('2..2');
-    expect(bandFilter('Low')).toBe('..1');
+    expect(bandFilter('High')).toBe('..2');
+    expect(bandFilter('Medium')).toBe('3..3');
+    expect(bandFilter('Low')).toBe('4..');
   });
 });
 
@@ -79,8 +84,8 @@ describe('categoryFilters', () => {
   });
 
   it('severity becomes a range filter', () => {
-    expect(categoryFilters('severity', 'High')).toEqual({ severity: '3..' });
-    expect(categoryFilters('severity', 'Low')).toEqual({ severity: '..1' });
+    expect(categoryFilters('severity', 'High')).toEqual({ severity: '..2' });
+    expect(categoryFilters('severity', 'Low')).toEqual({ severity: '4..' });
   });
 
   it('urgency is NOT a category — the page does not slice by it', () => {
@@ -113,8 +118,8 @@ describe('toIssueRow', () => {
         description: 'Order is late',
         triggerType: 'KPI',
         triggerObjectId: 'LateDelivery',
-        severity: 3,
-        urgency: 2,
+        severity: 2,
+        urgency: 3,
         status: 'open',
         recordCreatedTime: '2026-09-01 10:00:00',
         impactedObjectType: 'SalesOrder',
@@ -188,14 +193,14 @@ describe('foldCounts', () => {
   const row = (over: Partial<IssueCountRow>): IssueCountRow => ({
     triggerType: 'KPI',
     triggerObjectId: 'LateDelivery',
-    severity: 2,
+    severity: 3,
     status: 'open',
     count: 1,
     ...over,
   });
 
   it('one issue lands in several dimensions, so only total sums the rows', () => {
-    const counts = foldCounts([row({ count: 5 }), row({ severity: 3, count: 2 })]);
+    const counts = foldCounts([row({ count: 5 }), row({ severity: 1, count: 2 })]);
     expect(counts.total).toBe(7);
     expect(counts.byKpi).toEqual({ LateDelivery: 7 });
     expect(counts.bySeverity).toEqual({ High: 2, Medium: 5, Low: 0 });

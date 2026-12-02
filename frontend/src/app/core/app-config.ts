@@ -1,5 +1,6 @@
 import { setApiBaseUrl, setNamespace, setApiToken } from './api';
 import { setAiEnabled } from './ai-status';
+import { setWorkflowEnabled } from './features';
 
 /**
  * Runtime configuration fetched once at app startup from `/config.json`.
@@ -23,6 +24,8 @@ export interface AppConfig {
    * means "assume yes": see ai-status.ts for why the default is fail-open.
    */
   aiEnabled?: boolean;
+  /** Human decision (Workflow) nodes are offered (the backend's WORKFLOW_ENABLED=1). Absent: off. */
+  workflowEnabled?: boolean;
 }
 
 /**
@@ -42,6 +45,8 @@ export async function loadAppConfig(): Promise<void> {
     // Only an explicit boolean speaks here; a missing field must leave the AI
     // enabled rather than disable the assistant on a config we couldn't read.
     if (typeof cfg.aiEnabled === 'boolean') setAiEnabled(cfg.aiEnabled);
+    // Off unless the backend says true (core/features.ts).
+    setWorkflowEnabled(cfg.workflowEnabled);
   } catch {
     // No/!invalid config.json — keep the compile-time default (same origin).
   }

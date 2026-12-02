@@ -1,0 +1,111 @@
+/* Shared chrome for the Business Process components (buttons, badges, fields).
+   Tokenized on --db-* so it follows the app theme. */
+
+:host { color: var(--db-text); font-family: 'SF Pro Text', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+
+.bp-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1;
+  padding: 7px 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--db-border); background: var(--db-surface); color: var(--db-text);
+}
+.bp-btn:hover:not(:disabled) { border-color: var(--db-accent); color: var(--db-accent); }
+.bp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.bp-btn:focus-visible, .bp-input:focus-visible, .bp-select:focus-visible, .bp-textarea:focus-visible {
+  outline: 2px solid var(--db-focus); outline-offset: 1px;
+}
+.bp-btn--primary { background: var(--db-accent); border-color: var(--db-accent); color: #fff; }
+.bp-btn--primary:hover:not(:disabled) { background: #0057ad; color: #fff; }
+.bp-btn--ghost { border-color: transparent; background: transparent; }
+.bp-btn--danger:hover:not(:disabled) { border-color: var(--db-danger); color: var(--db-danger); }
+.bp-btn--sm { padding: 4px 8px; font-size: 12px; }
+
+.bp-badge {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  background: #eef0f3; color: #4a4f57;
+}
+.bp-badge--info { background: #e6f0fb; color: #0057ad; }
+/* Same as the Data Integration "Ready to Deploy" chip (di-status-tag--ready). */
+.bp-badge--ready { background: #e8f0fb; color: #0055aa; }
+
+/* In-progress spinner in place of a state badge — the Data Integration one (di-spinner). */
+.bp-spinner {
+  display: inline-block; flex-shrink: 0; width: 10px; height: 10px;
+  border: 2px solid #b9d3f2; border-top-color: #0066cc; border-radius: 50%;
+  animation: bp-spin 0.7s linear infinite;
+}
+@keyframes bp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bp-spinner { animation-duration: 2.4s; } }
+.bp-badge--ok { background: #e6f4ea; color: #1e6b34; }
+.bp-badge--warn { background: var(--db-warn-surface); color: var(--db-warn); }
+.bp-badge--error { background: var(--db-danger-surface); color: var(--db-danger); }
+
+.bp-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.bp-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--db-text-secondary); }
+.bp-hint { font-size: 11.5px; color: var(--db-text-secondary); line-height: 1.4; }
+.bp-hint--error { color: var(--db-danger); }
+.bp-hint--warn { color: var(--db-warn); }
+.bp-input, .bp-select, .bp-textarea {
+  font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px;
+  border: 1px solid var(--db-border); background: var(--db-surface); color: var(--db-text);
+  width: 100%; box-sizing: border-box;
+}
+.bp-input:read-only, .bp-input:disabled, .bp-select:disabled { background: var(--db-canvas); color: var(--db-text-secondary); }
+.bp-textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
+.bp-counter { align-self: flex-end; font-size: 11px; color: var(--db-text-secondary); }
+/* A character counter inside its box, at the bottom right (a single-line input: at the right). */
+.bp-counted { position: relative; display: block; }
+.bp-counted > .bp-counter { position: absolute; right: 8px; bottom: 6px; padding: 0 3px; border-radius: 4px; background: rgb(255 255 255 / 85%); pointer-events: none; line-height: 1.4; }
+.bp-counted > textarea { padding-bottom: 20px; }
+.bp-counted--line > .bp-counter { bottom: auto; top: 50%; transform: translateY(-50%); }
+.bp-counted--line > input { padding-right: 64px; }
+.bp-counter--over { color: var(--db-danger); font-weight: 600; }
+
+.bp-alert { font-size: 12.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; margin: 0 0 10px; }
+.bp-alert--error { background: var(--db-danger-surface); border: 1px solid var(--db-danger-border); color: var(--db-danger); }
+.bp-alert--warn { background: var(--db-warn-surface); border: 1px solid var(--db-warn-border); color: var(--db-warn); }
+.bp-alert--info { background: #eef5fd; border: 1px solid #cfe1f6; color: #0b4f94; }
+
+.bp-section-title { font-size: 12px; font-weight: 600; margin: 14px 0 6px; }
+.bp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bp-mono { font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.bp-muted { color: var(--db-text-secondary); }
+
+.bp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bp-table th { text-align: left; font-weight: 600; color: var(--db-text-secondary); padding: 4px 6px; border-bottom: 1px solid var(--db-border); }
+.bp-table td { padding: 4px 6px; border-bottom: 1px solid #f0f1f3; vertical-align: top; overflow-wrap: anywhere; }
+
+/* A list whose rows open their details under them (the Test and Runs tabs): the same
+   row height whether or not a row has buttons, a hover highlight, the open row in blue. */
+.bp-xtable th { padding: 6px 8px; }
+.bp-xtable .bp-xrow > td { height: 42px; padding: 6px 8px; vertical-align: middle; box-sizing: border-box; }
+.bp-xrow { cursor: pointer; }
+.bp-xrow:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -2px; }
+.bp-xrow:not(.bp-xrow--active):hover > td { background: #f5f5f7; }
+.bp-xrow--active > td { background: #eef5fd; }
+/* Just created (a Test-tab issue not run yet). */
+.bp-xrow--new:not(:hover):not(.bp-xrow--active) > td { background: #f3f9ee; }
+.bp-xdetail > td { padding: 12px 14px 16px; background: #fbfcfe; border-bottom: 1px solid var(--db-border); }
+/* A closed issue's status. */
+.bp-xmuted { color: var(--db-text-secondary); }
+
+/* Icon action buttons, as on the cube pages (bi-cubes .icon-btn): the hint is the
+   app-wide [data-tooltip] bubble, which shows on hover at once (no native-title delay). */
+.bp-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 30px; height: 30px; padding: 0; border-radius: 7px;
+  border: 1px solid #d8d8dd; background: #fff; color: #555; cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.bp-icon-btn svg { width: 15px; height: 15px; }
+.bp-icon-btn:hover:not(:disabled) { background: #e8f0fb; color: #0066cc; border-color: #0066cc; }
+.bp-icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.bp-icon-btn--danger:hover:not(:disabled) { background: #fdecee; color: #cf222e; border-color: #cf222e; }
+/* The main action (Create / Update): filled, like a primary button. */
+.bp-icon-btn--primary { background: #0066cc; border-color: #0066cc; color: #fff; }
+.bp-icon-btn--primary:hover:not(:disabled) { background: #0057ad; border-color: #0057ad; color: #fff; }
+/* A toggle that is on (View showing its details). */
+.bp-icon-btn--on { background: #e8f0fb; color: #0066cc; border-color: #0066cc; }
+.bp-icon-btn--sm { width: 26px; height: 26px; border-radius: 6px; }
+.bp-icon-btn--sm svg { width: 13px; height: 13px; }

@@ -1,0 +1,143 @@
+<div class="tt">
+  <section class="tt-new" aria-labelledby="tt-new-title">
+    <div class="ni-sec-head tt-new-head">
+      <h3 class="tt-title" id="tt-new-title">New test issue</h3>
+      @if (deployed()) {
+        <span class="ni-tip" tabindex="0" aria-describedby="tt-new-help" data-testid="test-help">
+          <svg class="ni-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span class="ni-tip__text ni-tip__text--card ni-card" role="tooltip" id="tt-new-help" data-testid="test-help-text">
+            <span class="ni-card__title">Testing on a sample issue</span>
+            <ul class="ni-card__list">
+              <li>Creates a real SCO issue on the {{ bindingType() }} you pick.</li>
+              <li>It runs v{{ currentRev() }}, the version running in SCO.</li>
+              <li>Run its analysis from Test issues below, and follow each step.</li>
+              @if (workflowEnabled) { <li>When a run waits at a Human decision node, choose the option here.</li> }
+            </ul>
+            <span class="ni-card__foot">Test issues are named WBTEST-…. Delete them here when you are done.</span>
+          </span>
+        </span>
+      }
+    </div>
+    @if (!deployed()) {
+      <p class="bp-alert bp-alert--info" data-testid="test-not-deployed">
+        Deploy this process to test it. A test creates an issue in Supply Chain Orchestrator and runs the revision deployed there.
+      </p>
+    } @else {
+      @if (notRunning(); as note) { <p class="bp-alert bp-alert--warn" data-testid="test-not-running">{{ note }}</p> }
+      @if (noRecords()) {
+        <p class="bp-alert bp-alert--warn" data-testid="test-no-records">
+          There are no {{ bindingType() }} records in Supply Chain Orchestrator yet, so there is nothing to create a test issue on.
+          Load data first (Load sample data or a data integration).
+        </p>
+      }
+    }
+
+    <div class="tt-form">
+      <div class="bp-field tt-record">
+        <span class="bp-label" aria-hidden="true">{{ bindingType() }} record</span>
+        <app-record-picker testId="test-record" [label]="bindingType() + ' record'" [records]="records()" [value]="record()" [pageSize]="pageSize"
+          [loading]="recordsLoading()" [disabled]="!inSco()" [placeholder]="bindingType() + ' uid'"
+          (valueChange)="record.set($event)" (search)="onRecordSearch($event)" />
+      </div>
+      <label class="bp-field">
+        <span class="bp-label">Severity</span>
+        <select class="bp-select" data-testid="test-severity" [disabled]="!inSco()" (change)="severity.set(+$any($event.target).value)">
+          @for (l of levels; track l.value) { <option [value]="l.value" [selected]="l.value === severity()">{{ l.label }}</option> }
+        </select>
+      </label>
+      <label class="bp-field">
+        <span class="bp-label">Urgency</span>
+        <select class="bp-select" data-testid="test-urgency" [disabled]="!inSco()" (change)="urgency.set(+$any($event.target).value)">
+          @for (l of levels; track l.value) { <option [value]="l.value" [selected]="l.value === urgency()">{{ l.label }}</option> }
+        </select>
+      </label>
+      <label class="bp-field tt-desc">
+        <span class="bp-label">Description (optional)</span>
+        <input class="bp-input" data-testid="test-description" maxlength="200" [value]="description()" [disabled]="!inSco()"
+          [placeholder]="'Test of this process on the ' + bindingType()" (input)="description.set($any($event.target).value)" />
+      </label>
+      <button type="button" class="bp-btn bp-btn--primary tt-run" data-testid="test-create"
+        [disabled]="!canCreate()" (click)="create()">
+        {{ creating() ? 'Creating…' : 'Create issue' }}
+      </button>
+    </div>
+    @if (createError()) { <p class="bp-alert bp-alert--error" role="alert" data-testid="test-create-error">{{ createError() }}</p> }
+  </section>
+
+  <section class="tt-list" aria-labelledby="tt-list-title">
+    <div class="tt-head">
+      <h3 class="tt-title" id="tt-list-title">Test issues</h3>
+    </div>
+    @if (listError()) { <p class="bp-alert bp-alert--error" role="alert">{{ listError() }}</p> }
+    @if (runError()) { <p class="bp-alert bp-alert--error" role="alert" data-testid="test-run-error">{{ runError() }}</p> }
+    @if (loading() && !issues().length) {
+      <p class="bp-hint" aria-live="polite">Loading test issues…</p>
+    } @else if (!issues().length && !listError()) {
+      <p class="bp-hint" data-testid="test-empty">No test issues yet.</p>
+    } @else if (issues().length) {
+      <table class="bp-table bp-xtable" data-testid="test-issues">
+        <thead>
+          <tr>
+            <th scope="col">Issue</th><th scope="col">Record</th><th scope="col">Severity</th><th scope="col">Created <span class="bp-muted">(SCO time)</span></th>
+            <th scope="col">Issue status</th><th scope="col">Analysis status</th><th scope="col">Recommendation</th><th scope="col"><span class="db-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of issues(); track i.uid) {
+            <!-- Click (or Enter / Space) opens the analysis under the row; again closes it. -->
+            <tr class="bp-xrow" [class.bp-xrow--active]="i.uid === selectedUid()" [class.bp-xrow--new]="i.uid === createdUid()" [attr.data-issue]="i.uid"
+              tabindex="0" [attr.aria-expanded]="i.uid === selectedUid()" [attr.aria-label]="(i.uid === selectedUid() ? 'Hide the analysis of ' : 'Show the analysis of ') + i.uid"
+              (click)="toggle(i.uid)" (keydown)="rowKey($event, i.uid)">
+              <td class="bp-mono">{{ i.uid }}</td>
+              <td class="bp-mono">{{ i.record }}</td>
+              <td>{{ levelLabel(i.severity) }}</td>
+              <td>{{ formatTime(i.createdAt) }}</td>
+              <td data-testid="test-issue-status" [class.bp-xmuted]="isClosed(i)" [attr.title]="isClosed(i) ? closedRunHint : null">{{ issueStatusLabel(i.status) }}</td>
+              <td><span class="bp-badge bp-badge--{{ statusTone(i.analysis?.status) }}" [attr.data-testid]="i.analysis?.status === 'workflow' ? 'needs-decision' : null">{{ analysisStatusLabel(i.analysis?.status) }}</span></td>
+              <td>{{ i.analysis?.recommendation || '—' }}</td>
+              <td class="tt-actions-cell">
+                <div class="tt-actions">
+                <button type="button" class="bp-icon-btn bp-icon-btn--sm" [attr.data-run]="i.uid" [attr.aria-label]="'Run ' + i.uid" [disabled]="!inSco() || isClosed(i) || busyUid() === i.uid"
+                  data-tooltip-pos="below" data-tooltip-align="end" [attr.data-tooltip]="isClosed(i) ? closedRunHint : !inSco() ? 'SCO no longer has this process: Update deploys it again' : 'Run the analysis'" (click)="$event.stopPropagation(); rerun(i)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
+                <button type="button" class="bp-icon-btn bp-icon-btn--sm bp-icon-btn--danger" [attr.data-delete]="i.uid" [attr.aria-label]="'Delete ' + i.uid" [disabled]="busyUid() === i.uid"
+                  data-tooltip-pos="below" data-tooltip-align="end" data-tooltip="Delete the issue from SCO" (click)="$event.stopPropagation(); confirmDelete.set(i)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+                </div>
+              </td>
+            </tr>
+            @if (i.uid === selectedUid()) {
+              <tr class="bp-xdetail" data-testid="test-trace-row">
+                <td colspan="8">
+                  <section class="tt-trace" data-testid="test-trace" [attr.aria-label]="'Analysis of ' + i.uid">
+                    @if (liveError()) { <p class="bp-alert bp-alert--error" role="alert">{{ liveError() }}</p> }
+                    @if (timedOut()) { <p class="bp-alert bp-alert--warn">The analysis is still running in SCO; the list shows when it finishes.</p> }
+                    @if (live(); as l) {
+                      @if (!l.analysis) {
+                        <p class="bp-hint" data-testid="test-not-run">Not run yet: press ▶ to run its analysis.</p>
+                      } @else {
+                      @if (l.analysis.recommendation && l.terminal) {
+                        <p class="tt-outcome" data-testid="test-outcome"><span class="bp-label">Recommendation</span> {{ l.analysis.recommendation }}</p>
+                      }
+                      @if (l.task; as t) {
+                        <app-workflow-task-card [task]="t" [serverNow]="l.serverNow" [busy]="deciding()" [error]="decideError()" (choose)="decide(i, $event)" />
+                      }
+                      <app-run-trace [live]="l" [definition]="definition()" />
+                      }
+                    } @else if (!liveError()) {
+                      <p class="bp-hint" aria-live="polite">Loading the analysis…</p>
+                    }
+                  </section>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+</div>
+
+@if (confirmDelete(); as victim) {
+  <app-confirm-dialog title="Delete test issue" [message]="'Delete ' + victim.uid + ' and its analyses from SCO?'" confirmLabel="Delete" [danger]="true"
+    (confirmed)="remove(victim)" (cancelled)="confirmDelete.set(null)" />
+}

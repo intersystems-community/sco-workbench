@@ -1,0 +1,188 @@
+<div class="pd-backdrop" (click)="onEscape()">
+  <div class="pd-modal" role="dialog" aria-modal="true" aria-labelledby="pd-title" (click)="$event.stopPropagation()">
+    <header class="pd-head">
+      <h3 id="pd-title" class="pd-title" data-testid="plan-title">{{ title() }}</h3>
+      @if (plan()?.settingsOnly) { <span class="bp-badge bp-badge--info">settings only · no recompile</span> }
+    </header>
+
+    <div class="pd-body">
+      @if (busy() && !plan()) { <p class="bp-hint" aria-live="polite">Computing the deploy plan…</p> }
+      @if (notice()) { <p class="bp-alert bp-alert--warn" data-testid="plan-notice">{{ notice() }}</p> }
+      @if (error()) { <p class="bp-alert bp-alert--error" role="alert" data-testid="plan-error">{{ error() | withNodeNames }}</p> }
+
+      @if (plan(); as p) {
+        @if (needsResolve()) {
+          <section class="pd-section" data-testid="plan-resolve">
+            <div class="ni-sec-head pd-section__head">
+              <h4 class="pd-section__title">Nodes the Workbench Bot needs to resolve first</h4>
+              <span class="ni-tip" tabindex="0" aria-describedby="pd-resolve-help" data-testid="resolve-help">
+                <svg class="ni-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span class="ni-tip__text ni-tip__text--card ni-card" role="tooltip" id="pd-resolve-help" data-testid="resolve-help-text">
+                  <span class="ni-card__title">What resolving does</span>
+                  <ul class="ni-card__list">
+                    <li>Each node listed is new or changed.</li>
+                    <li>The Workbench Bot works out what it means in SCO data, and the SCO AI Assistant writes its SQL.</li>
+                    <li>It previews the SQL with you and asks you to confirm it.</li>
+                    <li>Then it plans again and deploys.</li>
+                  </ul>
+                </span>
+              </span>
+            </div>
+            <ul class="pd-list">
+              @for (r of p.resolve; track r.nodeId) {
+                <li class="pd-node-item"><strong>{{ r.nodeId | nodeName }}&nbsp;</strong><span class="pd-node-item__text">“{{ nodeTexts()[r.nodeId] || '…' }}” — {{ reasonLabel(r.reason) }}@if (r.detail) { ({{ r.detail | withNodeNames }}) }</span></li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (p.changes.length) {
+          <section class="pd-section">
+            <h4 class="pd-section__title">Changes</h4>
+            <ul class="pd-list">
+              @for (c of p.changes; track $index) {
+                @if (c.nodeId) {
+                  <li class="pd-node-item"><strong>{{ c.nodeId | nodeName }}&nbsp;</strong><span class="pd-node-item__text">{{ c.summary | withNodeNames }}</span></li>
+                } @else {
+                  <li>{{ c.summary | withNodeNames }}</li>
+                }
+              }
+            </ul>
+          </section>
+        }
+
+        @if (!p.actions.length && p.mode === 'noop') {
+          <p class="bp-hint">SCO already runs exactly this version. Nothing to deploy.</p>
+        }
+        @if (upgradeOnly()) {
+          @if (systemAction() === 'Set up') {
+            <p class="bp-hint" data-testid="plan-upgrade-only">This process has not changed, but its human decisions need setting up in SCO: the steps below do it; no process is paused.</p>
+          } @else {
+            <p class="bp-hint" data-testid="plan-upgrade-only">This process has not changed, but SCO's Workbench classes are older than this Workbench (or missing). {{ systemAction() === 'Upgrade' ? 'Upgrade them here; it pauses and resumes the processes listed below.' : 'Update them here; no process is paused.' }}</p>
+          }
+        }
+
+        @if (p.warnings.length) {
+          <section class="pd-section" data-testid="plan-warnings">
+            <h4 class="pd-section__title">Heads-up</h4>
+            <ul class="pd-list pd-list--plain">
+              @for (w of p.warnings; track w.code + $index) {
+                <li class="pd-warn pd-icon-item">
+                  <span class="pd-icon-item__icon" aria-hidden="true">⚠</span><span class="pd-icon-item__text">{{ w.detail | withNodeNames }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (dependencies(); as d) {
+          <section class="pd-section" data-testid="plan-dependencies">
+            <h4 class="pd-section__title">Dependencies</h4>
+            <p class="bp-hint">{{ d.summary }}</p>
+            @if (askDependencies()) {
+              <p class="bp-hint">These use “{{ d.from.itemName }}” in SCO. If you choose to, the deploy updates them:</p>
+              <ul class="pd-list" data-testid="dependency-list">
+                @for (k of d.kpis; track k.name) { <li>{{ k.detail }}</li> }
+                @for (g of d.issues; track g.change) {
+                  <li>{{ g.detail }} <span class="bp-muted bp-mono">{{ g.sample.join(', ') }}{{ g.count > g.sample.length ? ', …' : '' }}</span></li>
+                }
+              </ul>
+              @if (needsResolve()) {
+                <p class="bp-hint" data-testid="dependency-later">Once the nodes are resolved, the plan asks whether to update these.</p>
+              } @else {
+                <fieldset class="pd-choice" data-testid="dependency-choice" [disabled]="busy() || done()">
+                  <legend class="bp-label">Should the Workbench update them?</legend>
+                  <label class="pd-check">
+                    <input type="radio" name="pd-deps" value="update" data-testid="dependencies-update" [checked]="dependencyChoice() === 'update'"
+                      (change)="dependencyChoice.set('update')" /> Yes, update all of them
+                  </label>
+                  <label class="pd-check">
+                    <input type="radio" name="pd-deps" value="leave" data-testid="dependencies-leave" [checked]="dependencyChoice() === 'leave'"
+                      (change)="dependencyChoice.set('leave')" /> No, leave them as they are
+                  </label>
+                  @if (dependencyChoice() === 'leave') { <p class="bp-hint bp-hint--warn" data-testid="dependencies-if-left">{{ d.ifLeft }}</p> }
+                  @if (dependencyChoice() === null) { <p class="bp-hint">Choose one to deploy.</p> }
+                </fieldset>
+              }
+            } @else {
+              <p class="bp-hint" data-testid="dependencies-none">{{ d.ifLeft }}</p>
+            }
+          </section>
+        }
+
+        @if (shownBlockers().length) {
+          <section class="pd-section" data-testid="plan-blockers">
+            <h4 class="pd-section__title">Must be fixed before deploying</h4>
+            <ul class="pd-list pd-list--plain">
+              @for (b of shownBlockers(); track b.code + $index) {
+                <li class="pd-blocker pd-icon-item">
+                  <span class="pd-icon-item__icon" aria-hidden="true">⛔</span><span class="pd-icon-item__text">@for (t of blockerParts(b); track $index) {@if (t.href) {<a class="pd-doc-link" [attr.data-testid]="docLinkId(t.href)" [href]="t.href" target="_blank" rel="noopener">{{ t.text }}</a>} @else {<ng-container>{{ t.text | withNodeNames }}</ng-container>}}@if (b.nodeId) {&ngsp;<span class="bp-muted">({{ b.nodeId | nodeName }})</span> }
+                  @if (b.overridable) {
+                    <label class="pd-check">
+                      <input type="checkbox" [attr.data-testid]="'override-' + b.code" [checked]="overrides().has(b.code)" [disabled]="busy() || done()"
+                        (change)="toggleOverride(b.code, $any($event.target).checked)" /> Overwrite anyway (this is logged)
+                    </label>
+                  }
+                  </span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (p.actions.length) {
+          <!-- The steps are detail most users skip: last, and shown only when asked for (the ⓘ). -->
+          <section class="pd-section" data-testid="plan-actions-section" aria-labelledby="pd-actions-title">
+            <div class="ni-sec-head pd-section__head">
+              <h4 class="pd-section__title" id="pd-actions-title">What will happen in SCO <span class="bp-muted pd-section__count">({{ p.actions.length }} step{{ p.actions.length === 1 ? '' : 's' }})</span></h4>
+              <button type="button" class="ni-icon-toggle" data-testid="plan-actions-toggle" [class.ni-icon-toggle--on]="actionsOpen()" [attr.aria-expanded]="actionsOpen()" aria-controls="pd-actions"
+                [attr.aria-label]="actionsOpen() ? 'Hide the steps' : 'Show the steps'" data-tooltip-pos="right" [attr.data-tooltip]="actionsOpen() ? 'Hide the steps' : 'Show each step, in order'" (click)="actionsOpen.set(!actionsOpen())"
+                ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+            </div>
+            @if (actionsOpen()) {
+              <ol class="pd-steps" id="pd-actions" data-testid="plan-actions">
+                @for (a of p.actions; track $index) { <li>{{ a.detail | withNodeNames }}</li> }
+              </ol>
+            }
+          </section>
+        }
+      }
+
+      @if (result(); as r) {
+        <section class="pd-section" data-testid="deploy-result">
+          <h4 class="pd-section__title">{{ r.ok ? (upgradeOnly() ? 'Updated' : 'Deployed v' + r.rev) : 'Deploy failed' }}</h4>
+          <ol class="pd-list pd-list--plain">
+            @for (s of r.steps; track $index) {
+              <li class="pd-step pd-step--{{ s.status }} pd-icon-item"><span class="pd-icon-item__icon" aria-hidden="true">{{ stepIcon(s.status) }}</span><span class="pd-icon-item__text">{{ s.detail }} <span class="bp-muted">{{ formatMs(s.ms) }}</span></span></li>
+            }
+          </ol>
+          @for (e of nodeErrors(); track e[0]) { <p class="bp-hint bp-hint--error"><strong>{{ e[0] | nodeName }}</strong> {{ e[1] | withNodeNames }}</p> }
+          @if (r.dependencies; as dep) {
+            <div data-testid="deploy-dependencies">
+              <p class="bp-label">Updated in SCO</p>
+              <ul class="pd-list">
+                @for (u of dep.updated; track $index) { <li>{{ u }}</li> }
+                @for (e of dep.errors; track $index) { <li class="bp-hint--error">Not updated: {{ e | withNodeNames }}</li> }
+              </ul>
+            </div>
+          }
+          @for (w of r.warnings ?? []; track $index) { <p class="bp-alert bp-alert--warn" data-testid="deploy-warning">{{ w }}</p> }
+        </section>
+      }
+    </div>
+
+    <footer class="pd-foot">
+      <button type="button" class="bp-btn" data-testid="plan-cancel" [disabled]="busy()" (click)="cancelled.emit()">{{ result() || (plan()?.mode === 'noop' && !upgradeOnly()) ? 'Close' : 'Cancel' }}</button>
+      @if (plan(); as p) {
+        @if (needsResolve()) {
+          <button type="button" class="bp-btn bp-btn--primary" data-testid="plan-resolve-btn" [disabled]="busy() || aiMissing()" (click)="onResolve()"
+            data-tooltip-pos="above" [attr.data-tooltip]="aiMissingHint()">Resolve with the Workbench Bot</button>
+        } @else if ((p.mode !== 'noop' || upgradeOnly()) && !done()) {
+          <button type="button" class="bp-btn bp-btn--primary" data-testid="plan-deploy" [disabled]="!canDeploy()" (click)="onDeploy()">
+            {{ busy() ? (upgradeOnly() ? 'Updating…' : 'Deploying…') : upgradeOnly() ? systemAction() : 'Deploy v' + p.targetRev }}
+          </button>
+        }
+      }
+    </footer>
+  </div>
+</div>

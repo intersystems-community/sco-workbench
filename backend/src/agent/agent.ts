@@ -10,7 +10,9 @@ import { ConfirmationBroker } from '../server/confirm.js';
 import type { QuestionBroker } from '../server/question.js';
 import type { UiControlBroker } from '../server/ui-control.js';
 import type { AuditSink } from '../db/audit.js';
+import type { ProcessRuntime } from '../process/runtime.js';
 import { buildSystemPrompt, type AssistantMode } from './system-prompt.js';
+import { isSkillFile, readTarget, skillReadHook, SKILL_READ_DENIED } from './skill-read.js';
 
 // The backend package root — holds `.claude/skills/`. Skills are discovered from
 // cwd upward, so we point the query cwd here.
@@ -29,6 +31,8 @@ export interface AgentDeps {
    * gets the approval gate; the server always supplies one.
    */
   audit?: AuditSink;
+  /** The business-process runtime behind the sco_*process* tools; absent → those tools report unavailable. */
+  processes?: ProcessRuntime;
 }
 
 /**
@@ -79,6 +83,10 @@ export function makeCanUseTool(mode: AssistantMode) {
     // through here.
     if (!isOurTool(toolName)) {
       return { behavior: 'deny', message: `Tool ${toolName} is not available to this agent.` };
+    }
+    // Read is for the skill files only (the PreToolUse hook is the bound; this repeats it).
+    if (toolName === 'Read') {
+      return isSkillFile(readTarget(input)) ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: SKILL_READ_DENIED };
     }
     if (mode === 'guided') {
       // Guided mode may LOOK things up but never ACT. The read-only lookup tools are
@@ -139,7 +147,7 @@ export function buildOptions(deps: AgentDeps, resume?: string, abortController?:
     // approval prompt and the audit write both happen inside each state-changing
     // tool's handler, in that order (see tools/gate.ts). The UiControlBroker
     // backs the guided-mode ui_* directive tools.
-    mcpServers: { [SCO_MCP_SERVER]: createScoMcpServer(iris, questions, ui, broker, audit) },
+    mcpServers: { [SCO_MCP_SERVER]: createScoMcpServer(iris, questions, ui, broker, audit, deps.processes) },
     allowedTools: [],
     // THE TOOL-SURFACE BOUND. `allowedTools` above is NOT one — its own doc comment says
     // "to restrict which tools are available, use the `tools` option instead": it only
@@ -148,6 +156,9 @@ export function buildOptions(deps: AgentDeps, resume?: string, abortController?:
     //
     //   settingSources:['project'] + allowedTools:[] ...... 40 offered = 13 ours + 27 built-in
     //   + tools: ['Skill','AskUserQuestion'] .............. 15 offered = 13 ours + those 2
+    //
+    // `Read` was added later, bounded to the skill files (see skill-read.ts): without it the
+    // SKILL.md routing to references/*.md cannot be followed.
     //
     // The 27 included Bash, Write, Edit, WebFetch, Workflow and CronCreate. That is not
     // theoretical: asked to run a shell command, the agent executed it and printed the
@@ -186,6 +197,9 @@ export function buildOptions(deps: AgentDeps, resume?: string, abortController?:
     // the name from context, which would prevent the alias from ever firing.)
     toolAliases: { AskUserQuestion: qualifiedToolName('ask_user_question') },
     canUseTool: makeCanUseTool(mode),
+    // Read reaches the skill reference files and nothing else. A hook, because it runs on
+    // every call whatever the permission path (see agent/skill-read.ts).
+    hooks: { PreToolUse: [{ matcher: 'Read', hooks: [skillReadHook] }] },
     // Termination bound (see AGENT_MAX_TURNS in config/env.ts). A turn that hits it
     // ends with result subtype `error_max_turns`, which sse.ts already surfaces as an
     // error — so the bound is observable rather than a silent truncation.

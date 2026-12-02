@@ -12,7 +12,7 @@
 
 /**
  * Acronyms kept fully upper-case rather than Title-cased (lockstep with the FE
- * allow-list `humanize.ts::ACRONYMS`). The shared fixture `ci/humanize-lockstep.json`
+ * allow-list `humanize.ts::ACRONYMS`). The shared fixture `shared/fixtures/humanize-lockstep.json`
  * guards the two sets against drift: both specs assert this set equals the fixture's,
  * so an acronym added to one humanizer but not the other fails a test.
  */

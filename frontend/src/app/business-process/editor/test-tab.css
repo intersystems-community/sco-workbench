@@ -1,0 +1,31 @@
+:host { display: block; padding: 16px 20px; overflow-y: auto; height: 100%; box-sizing: border-box; }
+.tt { display: flex; flex-direction: column; gap: 20px; }
+/* The new-issue form keeps a readable width; the list and the analysis use the full width, as on the Runs tab. */
+.tt-new { max-width: 1100px; }
+.tt-title { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+/* The title with its ⓘ: the title's bottom margin moves to the row. */
+.tt-new-head { margin: 0 0 8px; }
+.tt-new-head .tt-title { margin: 0; }
+.tt-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.tt-head .tt-title { margin: 0 auto 0 0; }
+
+/* The record column fits a whole uid (36 characters) next to the picker's toggle. */
+.tt-form { display: grid; grid-template-columns: minmax(360px, 3fr) 120px 120px minmax(200px, 2fr) auto; gap: 0 12px; align-items: end; }
+.tt-form .bp-field { margin-bottom: 0; }
+.tt-run { white-space: nowrap; margin-bottom: 1px; }
+@media (max-width: 1100px) {
+  .tt-form { grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .tt-record, .tt-desc { grid-column: 1 / -1; }
+}
+.tt-new .bp-alert, .tt-new .bp-hint { margin: 0 0 12px; }
+.tt-new > .bp-alert--error { margin: 12px 0 0; }
+
+/* The cell stays a table cell (its row border spans the table); the buttons line up inside it. */
+.tt-actions-cell { width: 1%; white-space: nowrap; }
+.tt-actions { display: flex; gap: 4px; justify-content: flex-end; }
+/* The row actions show on hover (or keyboard focus) of their row, on the row on view,
+   and always where there is no hover (touch). Opacity, not visibility, so Tab still reaches them. */
+.tt-actions { opacity: 0; transition: opacity 0.12s ease; }
+tr:hover .tt-actions, tr:focus-within .tt-actions, .bp-xrow--active .tt-actions { opacity: 1; }
+@media (hover: none) { .tt-actions { opacity: 1; } }
+.tt-outcome { margin: 0 0 12px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }

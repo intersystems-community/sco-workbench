@@ -10,6 +10,7 @@ How to run SCO Workbench from source and test it. Users deploying the Workbench 
 - [Tests](#tests)
 - [Node version & native modules](#node-version--native-modules)
 - [Utility scripts](#utility-scripts)
+- [Releases](#releases)
 
 ## Prerequisites
 
@@ -176,3 +177,79 @@ dimension, a multi-level time dimension (Year→Month→Day) and SUM/AVG/MAX mea
 create/edit form supports. It goes through the normal generate→compile→build pipeline, so it is a
 real, fully editable Workbench cube. Delete it from the UI or with
 `DELETE /api/cubes/WorkbenchExampleSalesCube`.
+
+## Releases
+
+The Workbench has one version, kept in `package.json` (the root, `backend/`, `frontend/` and
+`package-lock.json` always agree). The sidebar shows it at the bottom left.
+
+- **`X.Y.Z`** is only on a release commit, which carries the tag `vX.Y.Z`.
+- **`X.Y.Z+dev`** is everywhere else. It means "release X.Y.Z plus development changes", so it never
+  guesses what the next release will be called.
+
+`main` is one line: features merge into it, and some of its commits are tagged as releases.
+
+### Making a release
+
+```bash
+git switch main && git pull
+npm run release -- 1.1.0 --dry-run   # optional: checks everything, changes nothing
+npm run release -- 1.1.0
+git log --oneline -3                 # Start 1.1.0+dev / Release 1.1.0 / ...
+git push --follow-tags origin main
+```
+
+`npm run release -- X.Y.Z` makes two commits on your local `main` and pushes nothing:
+
+1. **"Release X.Y.Z"** sets `X.Y.Z` in all four files, and is tagged **`vX.Y.Z`** (annotated).
+2. **"Start X.Y.Z+dev"** sets `X.Y.Z+dev`, so `main` is marked as development again.
+
+`git push --follow-tags` sends both commits and the tag. If the GitHub mirror is synced by hand,
+push the tag there too.
+
+Choose the number when you release, from what changed since the last one:
+
+| Change since the last release | Example | Next version |
+|---|---|---|
+| Bug fixes only | a broken form fixed | `1.0.0` → `1.0.1` |
+| New features, nothing breaks | a new page | `1.0.0` → `1.1.0` |
+| Something users must change (`.env`, API, data) | a renamed variable | `1.0.0` → `2.0.0` |
+
+The script stops, before changing anything, if: the version isn't a plain `X.Y.Z` greater than the
+current one; you aren't on `main`; there are uncommitted changes; the tag already exists here or on
+`origin`; your `main` is behind `origin/main`; or the four files disagree. If it fails part-way, it
+prints the exact commands to undo what it did.
+
+Don't edit the version by hand, and don't create release tags with `git tag`: CI checks both (below).
+
+### What the sidebar shows
+
+`scripts/write-version.mjs` runs before the frontend's `dev`, `start`, `watch`, `build` and `test`
+scripts. It writes `frontend/src/app/core/version.generated.ts` (gitignored), which the sidebar reads.
+It adds the commit when the build can see this repo's `.git`:
+
+| Where it runs | Sidebar |
+|---|---|
+| `npm run dev`, tag `v1.1.0` checked out, no edits | `Version: 1.1.0` |
+| `npm run dev` on `main` or a feature branch | `Version: 1.1.0+dev (4e5f6a7)` |
+| The same, with uncommitted edits | `Version: 1.1.0+dev (4e5f6a7, modified)` |
+| Container (`docker compose up --build`) built from the tag | `Version: 1.1.0` |
+| Container built from `main` or a feature branch | `Version: 1.1.0+dev` |
+| GitHub ZIP of a release | `Version: 1.1.0` |
+
+The container never shows the commit: `.dockerignore` keeps `.git` out of the build. The `+dev`
+still tells you it isn't a release.
+
+### CI checks
+
+The `release-version` job runs the `scripts/` tests and `scripts/check-version.mjs`:
+
+- **Merge request and `main` pipelines:** the four files agree, and the version ends in `+dev`.
+- **Tag pipelines:** the tag is exactly `v` + the `package.json` version. A tag pipeline runs only
+  this check (and `ci-config-ok`); every other job skips tags, because the tagged commit differs from
+  the `main` commit already tested only by its version number.
+
+Run the same checks locally with `npm run test:scripts` and `npm run version:check -- --tag=`.
+
+**History:** `v1.0.0` was tagged by hand on `99fbfb5`, before this process existed, and that commit's
+`package.json` still says `0.1.0`. Leave the tag as it is; `main` continues from `1.0.0+dev`.

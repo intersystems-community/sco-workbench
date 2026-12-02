@@ -49,7 +49,7 @@
              tinted chip around a lone spinner only read as an empty grey box beside
              it. (The detail header's badge keeps its chip: it says "working…".) -->
         <span class="di-spinner job-row-spinner" *ngIf="isPending(job.id)" role="status"
-              title="An assistant step is in progress" aria-label="An assistant step is in progress"></span>
+              title="A Workbench Bot step is in progress" aria-label="A Workbench Bot step is in progress"></span>
       </div>
       <div class="di-empty" *ngIf="jobs.length === 0">No integrations yet.</div>
     </div>
@@ -114,14 +114,14 @@
             <span class="di-intro-step-num">1</span>
             <div class="di-intro-step-body">
               <div class="di-intro-step-title">Create a new integration</div>
-              <div class="di-intro-step-desc">Click <strong>+</strong> in the left panel to open the integration wizard. Follow the wizard steps to configure your source connection and field mappings. Use the AI Assistant at any point if you need guidance on connection settings or how to map your source data to SCO objects.</div>
+              <div class="di-intro-step-desc">Click <strong>+</strong> in the left panel to open the integration wizard. Follow the wizard steps to configure your source connection and field mappings. Use the Workbench Bot at any point if you need guidance on connection settings or how to map your source data to SCO objects.</div>
             </div>
           </div>
           <div class="di-intro-step">
             <span class="di-intro-step-num">2</span>
             <div class="di-intro-step-body">
               <div class="di-intro-step-title">Edit a draft integration</div>
-              <div class="di-intro-step-desc">Select an existing integration from the left panel to reopen the wizard and update its configuration. Use the AI Assistant to help refine mappings or troubleshoot issues with your source data.</div>
+              <div class="di-intro-step-desc">Select an existing integration from the left panel to reopen the wizard and update its configuration. Use the Workbench Bot to help refine mappings or troubleshoot issues with your source data.</div>
             </div>
           </div>
         </div>
@@ -132,7 +132,7 @@
           <circle cx="8" cy="8" r="6.5"/>
           <path d="M8 7v4M8 5.5v.5"/>
         </svg>
-        <span>Not sure how to structure your integration? Ask the AI Assistant — describe your source system and target data, and it can suggest an approach.</span>
+        <span>Not sure how to structure your integration? Ask the Workbench Bot — describe your source system and target data, and it can suggest an approach.</span>
       </div>
 
     </div>

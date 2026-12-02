@@ -1,13 +1,19 @@
 {
   "name": "@sco-workbench/frontend",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "scripts": {
     "ng": "ng",
+    "prestart": "node ../scripts/write-version.mjs",
     "start": "ng serve",
+    "predev": "node ../scripts/write-version.mjs",
     "dev": "ng serve",
+    "prebuild": "node ../scripts/write-version.mjs",
     "build": "ng build",
+    "prewatch": "node ../scripts/write-version.mjs",
     "watch": "ng build --watch --configuration development",
+    "pretest": "node ../scripts/write-version.mjs",
     "test": "ng test",
+    "pretest:unit:ci": "node ../scripts/write-version.mjs",
     "test:unit:ci": "ng test --watch=false --reporters=default --reporters=json --output-file=vitest.json && git -c core.quotepath=false ls-files -- ':(glob)src/**/*.spec.ts' > .expected-test-files && node ../ci/assert-test-files.mjs vitest.json .expected-test-files --root \"$PWD\" \"the *.spec.ts collection under frontend/src\""
   },
   "prettier": {
@@ -32,6 +38,7 @@
     "@angular/platform-browser": "^21.1.0",
     "@angular/router": "^21.1.0",
     "@dagrejs/dagre": "^3.1.1",
+    "dompurify": "^3.4.17",
     "echarts": "^6.1.0",
     "marked": "^18.0.7",
     "rxjs": "~7.8.0",

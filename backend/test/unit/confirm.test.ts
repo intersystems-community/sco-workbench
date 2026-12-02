@@ -361,7 +361,8 @@ describe('buildOptions gate wiring', () => {
     // gate does not cover any of them — `isStateChanging('Bash')` is false, so canUseTool
     // returns `allow`. A shell command really executed with an empty gate log. With this key
     // the same probe offers 15 = our 13 + the two named here. `tools` is the actual bound.
-    expect(opts.tools).toEqual(['Skill', 'AskUserQuestion']);
+    // `Read` is bounded to the skill files by a hook (skill-read.test.ts).
+    expect(opts.tools).toEqual(['Skill', 'AskUserQuestion', 'Read']);
     // Named individually so a future non-empty allowlist fails here rather than quietly
     // re-offering them: Bash/Write/Edit reach the filesystem the agent is not supposed to
     // touch, and Workflow spawns subagents carrying their own tool surface.

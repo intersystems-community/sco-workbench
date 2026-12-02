@@ -108,11 +108,27 @@ export function validateCubeDefinition(def: CubeDefinition): string[] {
           if (!hasSource) {
             problems.push(
               `Level "${d.name}.${h.name ?? 'H1'}.${l.name}" needs a source: choose a source property, ` +
-                `enter a source expression, or (for a time dimension) pick a time function.`,
+                `enter a source expression, or (for a time dimension) pick a time function and its date field.`,
             );
+          }
+          // A time level extracts a part of the date (Year, MonthYear…); without a
+          // time function SCO has nothing to extract.
+          if (d.type === 'time' && !l.timeFunction?.trim()) {
+            problems.push(`Level "${d.name}.${h.name ?? 'H1'}.${l.name}" needs a time function (e.g. Year, MonthYear).`);
           }
         }
       }
+    }
+    // A time/age dimension reads ONE date field, shared by all its levels. A level's
+    // time function only extracts a part of it, so it is not a source on its own:
+    // with no date field anywhere, SCO fails to compile the cube class with
+    // "#5001: Time dimension must have a sourceProperty or sourceExpression" and a
+    // raw <SUBSCRIPT> in %UpdateFactsList.
+    if (!d.disabled && isTimeLike(d) && !timeDimensionSource(d)) {
+      problems.push(
+        `${d.type === 'age' ? 'Age' : 'Time'} dimension "${d.name || '(unnamed)'}" needs a date field: ` +
+          `choose its source property (or enter a source expression) on its levels.`,
+      );
     }
     // A dimension with no enabled hierarchy/level makes IRIS fail cube-class
     // compilation deep in %DeepSee.CubeDefinition (a bare "#5001: Dimension must
@@ -219,18 +235,39 @@ function buildCubeChildren(def: CubeDefinition): string {
   return parts.length ? parts.join('\n') + '\n' : '';
 }
 
+function isTimeLike(d: Pick<CubeDimension, 'type'>): boolean {
+  return d.type === 'time' || d.type === 'age';
+}
+
+/**
+ * The date field of a time/age dimension: the dimension's own source, else the
+ * first level's sourceProperty, else the first level's sourceExpression. The form
+ * keeps the date on the levels; IRIS wants it on the <dimension>.
+ */
+function timeDimensionSource(
+  d: CubeDimension,
+): { sourceProperty: string } | { sourceExpression: string } | undefined {
+  const own = d.sourceProperty?.trim();
+  if (own) return { sourceProperty: own };
+  const levels = (d.hierarchies ?? []).flatMap((h) => h.levels ?? []);
+  const prop = levels.map((l) => l.sourceProperty?.trim()).find(Boolean);
+  if (prop) return { sourceProperty: prop };
+  const expr = levels.map((l) => l.sourceExpression?.trim()).find(Boolean);
+  return expr ? { sourceExpression: expr } : undefined;
+}
+
 function buildDimension(d: CubeDimension): string {
-  const isTimeLike = d.type === 'time' || d.type === 'age';
-  // IRIS requires a time/age DIMENSION to carry the sourceProperty (the date/
-  // number field); its levels then extract parts via timeFunction. The form
-  // captures sourceProperty on the levels, so hoist it here when the dimension
-  // itself doesn't already have one — otherwise IRIS errors with
+  const timeLike = isTimeLike(d);
+  // IRIS requires a time/age DIMENSION to carry the source (the date/number
+  // field); its levels then extract parts via timeFunction. The form captures the
+  // source on the levels, so hoist it here when the dimension itself doesn't
+  // already have one — otherwise IRIS errors with
   // "#5001: Time dimension must have a sourceProperty or sourceExpression".
-  const hoisted =
-    d.sourceProperty ??
-    (isTimeLike
-      ? d.hierarchies?.flatMap((h) => h.levels ?? []).find((l) => l.sourceProperty)?.sourceProperty
-      : undefined);
+  const hoisted = timeLike ? timeDimensionSource(d) : undefined;
+  const dimSourceProperty = timeLike
+    ? (hoisted && 'sourceProperty' in hoisted ? hoisted.sourceProperty : undefined)
+    : d.sourceProperty;
+  const dimSourceExpression = hoisted && 'sourceExpression' in hoisted ? hoisted.sourceExpression : undefined;
 
   const attrs: [string, string][] = [['name', d.name]];
   if (d.displayName != null) attrs.push(['displayName', d.displayName]);
@@ -239,7 +276,8 @@ function buildDimension(d: CubeDimension): string {
   attrs.push(['hasAll', String(d.hasAll ?? false)]);
   attrs.push(['allCaption', d.allCaption ?? `All ${d.name}`]);
   attrs.push(['allDisplayName', d.allDisplayName ?? d.name]);
-  if (hoisted != null) attrs.push(['sourceProperty', hoisted]);
+  if (dimSourceProperty != null) attrs.push(['sourceProperty', dimSourceProperty]);
+  if (dimSourceExpression != null) attrs.push(['sourceExpression', dimSourceExpression]);
   attrs.push(['type', d.type]);
   if (d.calendar != null) attrs.push(['calendar', d.calendar]);
   if (d.iKnowType != null) attrs.push(['iKnowType', d.iKnowType]);
@@ -249,7 +287,7 @@ function buildDimension(d: CubeDimension): string {
   // For time/age dimensions the level's source comes from the dimension, so a
   // level must NOT repeat sourceProperty — it carries only its timeFunction.
   const hierarchies = (d.hierarchies ?? [])
-    .map((h) => buildHierarchy(isTimeLike ? stripLevelSources(h) : h))
+    .map((h) => buildHierarchy(timeLike ? stripLevelSources(h) : h))
     .join('\n');
   return `  <dimension ${attrsStr(attrs)}>\n${hierarchies}\n  </dimension>`;
 }

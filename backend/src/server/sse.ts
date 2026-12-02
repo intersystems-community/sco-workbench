@@ -5,8 +5,9 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
  * Server-Sent Events helpers and a mapper from the Agent SDK's SDKMessage
  * stream to the compact event shape our chat UI consumes:
  *   token   { text }            — incremental assistant text
- *   tool_use{ name, input }     — the agent invoked an IRIS tool
- *   tool_result { name, ok, text } — a tool returned
+ *   tool_use{ id, name, input } — the agent invoked an IRIS tool
+ *   tool_result { id, ok, text } — a tool returned; `id` is its call's, so results of
+ *                                  tools run in parallel land on the right call
  *   result  { text }            — final assistant answer for the turn
  *   error   { message }         — a turn-level error
  * (confirm_request is emitted separately by the ConfirmationBroker; ask_request
@@ -146,7 +147,7 @@ export function emitSdkMessage(sse: SseWriter, message: SDKMessage, ctx: EmitCon
           }
           flushText(ctx);
           ctx.events.push({ t: 'tool', name: b.name ?? '', input: b.input, id: b.id });
-          sse.send('tool_use', { name: b.name, input: b.input });
+          sse.send('tool_use', { id: b.id, name: b.name, input: b.input });
         }
       }
       return undefined;
@@ -167,7 +168,7 @@ export function emitSdkMessage(sse: SseWriter, message: SDKMessage, ctx: EmitCon
             pending.ok = ok;
             pending.output = text;
           }
-          sse.send('tool_result', { ok, text });
+          sse.send('tool_result', { id: b.tool_use_id, ok, text });
         }
       }
       return undefined;

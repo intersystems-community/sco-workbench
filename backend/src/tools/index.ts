@@ -14,6 +14,9 @@ import { lookupTools } from './lookup-tools.js';
 import { productionTools } from './production-tools.js';
 import { schemaTools } from './schema-tools.js';
 import { uiTools, UI_TOOL_NAMES, UI_REPORT_STATUS_TOOL } from './ui-tools.js';
+import { processTools } from './process-tools.js';
+import { aiAssistantTools } from './ai-assistant-tools.js';
+import type { ProcessRuntime } from '../process/runtime.js';
 
 /** The SDK MCP server name; tools are exposed as `mcp__sco__<toolName>`. */
 export const SCO_MCP_SERVER = 'sco';
@@ -34,6 +37,10 @@ export const STATE_CHANGING_TOOLS: ReadonlySet<string> = new Set([
   'sco_create_kpi',
   'sco_update_kpi',
   'sco_delete_kpi',
+  // business processes: deploy / delete through the executor, and running an analysis
+  'sco_deploy_process',
+  'sco_delete_process',
+  'sco_run_issue_analysis',
 ]);
 
 /**
@@ -69,6 +76,20 @@ export const CONTEXT_LOOKUP_TOOLS: ReadonlySet<string> = new Set([
   // what is running?
   'sco_production_status',
   'sco_list_config_items',
+  // business processes: what a process looks like, its plan, a decision's preview, an analysis trace
+  'sco_get_process',
+  'sco_validate_process_definition',
+  'sco_plan_process_deploy',
+  'sco_preview_node_sql',
+  'sco_list_records',
+  'sco_get_analysis_trace',
+  // SCO AI Assistant readiness and design-time term lookups (memory, stored values, column values)
+  'sco_ai_assistant_status',
+  'sco_search_memories',
+  'sco_search_entities',
+  'sco_column_values',
+  // the data-query skill: a question answered by the SCO AI Assistant (it runs read-only SQL)
+  'sco_ask_data_question',
 ]);
 
 /** Is this a read-only lookup tool, allowed even in Guided mode? */
@@ -116,6 +137,27 @@ export const ALL_TOOL_NAMES: readonly string[] = [
   'sco_remove_config_item',
   'sco_enable_config_item',
   'sco_update_production',
+  // business processes (design docs/design/2026-10-07-no-code-business-process-design.md §15.2)
+  'sco_get_process',
+  'sco_validate_process_definition',
+  'sco_plan_process_deploy',
+  'sco_generate_node_sql',
+  'sco_preview_node_sql',
+  'sco_list_records',
+  'sco_save_node_logic',
+  'sco_set_decision_summary',
+  'sco_add_named_output',
+  'sco_preview_process_classes',
+  'sco_deploy_process',
+  'sco_delete_process',
+  'sco_run_issue_analysis',
+  'sco_get_analysis_trace',
+  // SCO AI Assistant (design-time only; no AI runs during an analysis)
+  'sco_ai_assistant_status',
+  'sco_search_memories',
+  'sco_search_entities',
+  'sco_column_values',
+  'sco_ask_data_question',
   // guided-mode UI directives (read-only w.r.t. IRIS; drive the Angular UI)
   ...UI_TOOL_NAMES,
   // agent-mode UI directive: report a lifecycle step's real outcome to the UI
@@ -160,8 +202,11 @@ export function isStateChanging(toolName: string): boolean {
  * callback, so when the model emits `AskUserQuestion` the callback is asked about
  * `mcp__sco__ask_user_question` — the target, never the built-in name. That is
  * why `isOurTool` recognizing our own catalog is sufficient for the alias path.
+ * - `Read`: the Skill tool loads only SKILL.md; its `references/*.md` are opened with
+ *   Read. It is limited to the skill files by a PreToolUse hook and by `canUseTool`
+ *   (see `agent/skill-read.ts`), never the rest of the backend folder.
  */
-export const ALLOWED_BUILTIN_TOOLS: readonly string[] = ['Skill', 'AskUserQuestion'];
+export const ALLOWED_BUILTIN_TOOLS: readonly string[] = ['Skill', 'AskUserQuestion', 'Read'];
 
 /**
  * Is this a tool this agent is supposed to have at all? Used by the `canUseTool`
@@ -199,6 +244,7 @@ export function createScoMcpServer(
   ui: UiControlBroker,
   broker: ConfirmationBroker,
   audit?: AuditSink,
+  processes?: ProcessRuntime,
 ) {
   const tools = [
     ...askTools(questions),
@@ -209,6 +255,8 @@ export function createScoMcpServer(
     ...kpiTools(iris),
     ...lookupTools(iris),
     ...productionTools(iris),
+    ...processTools(processes, questions),
+    ...aiAssistantTools(iris),
     ...uiTools(ui),
   ];
   return createSdkMcpServer({

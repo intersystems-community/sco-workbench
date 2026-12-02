@@ -1,0 +1,99 @@
+<section class="ac-card" [attr.data-mode]="mode()" aria-labelledby="ac-eyebrow">
+  <div class="ac-eyebrow" id="ac-eyebrow">ANALYSIS</div>
+
+  @switch (mode()) {
+    @case ('none') {
+      <p class="ac-title">No analysis yet</p>
+      <p class="ac-text">
+        Run a business process built in SCO Workbench to get a recommendation for this issue.
+      </p>
+    }
+
+    @case ('live') {
+      @if (traceLive().task; as t) {
+        <app-workflow-task-card [task]="t" [serverNow]="traceLive().serverNow" [busy]="deciding()" [error]="decideError()" (choose)="decide($event)" />
+      }
+      <app-run-trace [live]="traceLive()" [definition]="definition()" />
+      @if (timedOut()) {
+        <div class="ac-note" role="status">
+          Still running in SCO. Progress updates stopped after 15 minutes; the analysis carries on.
+          <button type="button" class="ac-link" (click)="checkAgain()">Check again</button>
+        </div>
+      }
+    }
+
+    @case ('completed') {
+      <div class="ac-label">Recommendation</div>
+      <p class="ac-reco">{{ recommendation() ?? 'SCO recorded no recommendation for this run.' }}</p>
+      <ng-container *ngTemplateOutlet="runMeta" />
+      <div class="ac-label ac-why">Why</div>
+      <app-run-trace [live]="traceLive()" [definition]="definition()" />
+    }
+
+    @case ('failed') {
+      <div class="ac-failed" role="alert">
+        Analysis failed: {{ statusMessage() ?? 'SCO did not record a reason.' }}
+      </div>
+      <ng-container *ngTemplateOutlet="runMeta" />
+      <app-run-trace [live]="traceLive()" [definition]="definition()" />
+    }
+
+    @case ('closed') {
+      @if (recommendation(); as reco) {
+        <div class="ac-label">Recommendation</div>
+        <p class="ac-reco ac-reco--muted">{{ reco }}</p>
+      }
+      <p class="ac-text ac-closed">Closed: {{ issue().resolutionNote ?? 'no resolution note was recorded.' }}</p>
+    }
+  }
+
+  @if (liveError() && mode() !== 'closed') {
+    <div class="ac-note ac-note--error" role="status">{{ liveError() }}</div>
+  }
+  @if (actionError()) {
+    <div class="ac-note ac-note--error" role="alert">{{ actionError() }}</div>
+  }
+
+  @if (mode() !== 'closed') {
+    <div class="ac-actions">
+      @if (mode() === 'none' || mode() === 'completed' || mode() === 'failed') {
+        @if (processList().length) {
+          <label class="ac-select-label">
+            <span class="ac-sr">Business process</span>
+            <select class="ac-select" [value]="selectedProcess()" (change)="onProcessChange($event)"
+                    [disabled]="starting()" aria-label="Business process to run">
+              @for (p of processList(); track p.itemName) {
+                <option [value]="p.itemName" [selected]="p.itemName === selectedProcess()">{{ p.label }}</option>
+              }
+            </select>
+          </label>
+        }
+        <button type="button" class="ac-btn ac-run" (click)="run()" [disabled]="starting()">
+          {{ starting() ? 'Starting…' : mode() === 'none' ? 'Run analysis' : 'Re-run analysis' }}
+        </button>
+      }
+      @if (mode() !== 'none') {
+        <button type="button" class="ac-btn ac-btn--primary ac-close" (click)="openClose()"
+                [disabled]="mode() === 'live'"
+                [attr.title]="mode() === 'live' ? 'SCO can’t close an issue while its analysis is running.' : null">
+          Close issue
+        </button>
+      }
+    </div>
+  }
+</section>
+
+<ng-template #runMeta>
+  @if (runSequence() !== null || rev() !== null) {
+    <p class="ac-meta">
+      @if (runSequence() !== null) { Run #{{ runSequence() }} }
+      @if (runSequence() !== null && rev() !== null) { · }
+      @if (rev() !== null) { v{{ rev() }} }
+    </p>
+  }
+</ng-template>
+
+@if (closeOpen()) {
+  <app-close-issue-dialog [initialComment]="closePrefill()" [busy]="closing()" [error]="closeError()"
+                          (submitted)="confirmClose($event)" (cancelled)="cancelClose()" />
+}

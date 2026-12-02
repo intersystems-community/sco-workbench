@@ -60,7 +60,7 @@ describe('AssistantPanelComponent — no Claude key', () => {
   });
 
   it('does not run the typewriter over the notice', () => {
-    // The animated "Ask the assistant to …" placeholder would overwrite the notice
+    // The animated "Ask the Bot to …" placeholder would overwrite the notice
     // one character at a time, which is how a user ends up never seeing it.
     const { textarea, component } = setup();
     vi.advanceTimersByTime(10_000);

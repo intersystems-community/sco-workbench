@@ -665,3 +665,136 @@ describe('BiCubes guided measure source and type', () => {
     expect(cubes.compile).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A time dimension reads ONE date field. The bot's Year → Month → Day recipe used to
+ * set only the time functions, so the cube was sent with no date field and SCO
+ * failed to compile it ("#5001: Time dimension must have a sourceProperty or
+ * sourceExpression"). The form now shares the date across the dimension's levels,
+ * marks a level whose chosen source is empty, and blocks Build until it is set.
+ */
+describe('BiCubes time dimension date field', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function mfgForm() {
+    const ctx = setup();
+    ctx.component.openNewForm();
+    ctx.component.cubeForm.name = 'MfgOrderCube';
+    ctx.component.cubeForm.sourceClass = 'SC.Data.MfgOrder';
+    ctx.component.sourceClassProperties = ['uid', 'quantity', 'plannedEndDate', 'realEndDate'];
+    ctx.component.sourcePropertyTypes = {
+      uid: '%Library.String', quantity: '%Library.Numeric',
+      plannedEndDate: '%Library.DateTime', realEndDate: '%Library.DateTime',
+    };
+    return ctx;
+  }
+  const levels = (component: BiCubesComponent, di = 0) =>
+    component.cubeForm.dimensions[di]!.hierarchies.flatMap((h) => h.levels);
+
+  /** The bot's recipe: a time dimension with Year → Month → Day time functions only. */
+  async function recipe(bridge: WorkbenchBridgeService) {
+    await setField(bridge, 'dimensions.0.name', 'plannedEndDate');
+    await setField(bridge, 'dimensions.0.type', 'time');
+    const steps: [number, string, string][] = [[0, 'Year', 'Year'], [1, 'Month', 'MonthYear'], [2, 'Day', 'DayMonthYear']];
+    for (const [i, name, fn] of steps) {
+      await setField(bridge, `dimensions.0.hierarchies.0.levels.${i}.name`, name);
+      await setField(bridge, `dimensions.0.hierarchies.0.levels.${i}.timeFunction`, fn);
+    }
+  }
+
+  it('blocks Build when a time dimension has time functions but no date field — the #5001 bug', async () => {
+    const { bridge, component, cubes } = mfgForm();
+    await recipe(bridge);
+    component.buildCube();
+    expect(cubes.build).not.toHaveBeenCalled();
+    expect(component.formError).toMatch(/Level “Year” in dimension “plannedEndDate” needs a date field/);
+  });
+
+  it('copies a date field set on ONE level to every level of the time dimension', async () => {
+    const { bridge, component } = mfgForm();
+    await recipe(bridge);
+    const res = await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.sourceProperty', 'plannedEndDate');
+    expect(res.applied).toBe(true);
+    expect(levels(component).map((l) => l.sourceProperty)).toEqual(['plannedEndDate', 'plannedEndDate', 'plannedEndDate']);
+    expect(levels(component).every((l) => l.srcKind === 'property')).toBe(true);
+  });
+
+  it('gives a level added later the date field the time dimension already has', async () => {
+    const { bridge, component } = mfgForm();
+    await setField(bridge, 'dimensions.0.type', 'time');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.sourceProperty', 'plannedEndDate');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.1.timeFunction', 'MonthYear');
+    expect(levels(component)[1]!.sourceProperty).toBe('plannedEndDate');
+  });
+
+  it('keeps an expression date field when a time function is set afterwards', async () => {
+    const { bridge, component } = mfgForm();
+    await setField(bridge, 'dimensions.0.type', 'time');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.sourceExpression', '%source.plannedEndDate');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.timeFunction', 'Year');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.1.timeFunction', 'MonthYear');
+    expect(levels(component).map((l) => [l.srcKind, l.sourceExpression])).toEqual([
+      ['expression', '%source.plannedEndDate'],
+      ['expression', '%source.plannedEndDate'],
+    ]);
+  });
+
+  it('does NOT share sources between the levels of a DATA dimension', async () => {
+    const { bridge, component } = mfgForm();
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.sourceProperty', 'quantity');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.1.name', 'Other');
+    expect(levels(component)[1]!.sourceProperty).toBe('');
+  });
+
+  it('builds once the date field is set, sending it on the levels', async () => {
+    const { bridge, component, cubes } = mfgForm();
+    await recipe(bridge);
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.2.sourceProperty', 'plannedEndDate');
+    component.buildCube();
+    expect(component.formError).toBe('');
+    expect(cubes.build).toHaveBeenCalledTimes(1);
+    const sent = (cubes.build as any).mock.calls[0][0].dimensions[0].hierarchies[0].levels;
+    expect(sent.map((l: { sourceProperty?: string }) => l.sourceProperty)).toEqual(['plannedEndDate', 'plannedEndDate', 'plannedEndDate']);
+  });
+
+  it('blocks Build when "Property" is chosen but no property is picked (a stale expression does not count)', () => {
+    const { component, cubes } = mfgForm();
+    component.cubeForm.dimensions = [];
+    component.addDimension();
+    const dim = component.cubeForm.dimensions[0]!;
+    dim.name = 'Qty';
+    Object.assign(dim.hierarchies[0]!.levels[0]!, { name: 'Quantity', srcKind: 'property', sourceProperty: '', sourceExpression: '%source.quantity' });
+    component.buildCube();
+    expect(cubes.build).not.toHaveBeenCalled();
+    expect(component.formError).toMatch(/Level “Quantity” in dimension “Qty” needs a source property/);
+  });
+
+  it('blocks Build when a time level has no time function', async () => {
+    const { bridge, component, cubes } = mfgForm();
+    await setField(bridge, 'dimensions.0.name', 'plannedEndDate');
+    await setField(bridge, 'dimensions.0.type', 'time');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.name', 'Year');
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.sourceProperty', 'plannedEndDate');
+    component.buildCube();
+    expect(cubes.build).not.toHaveBeenCalled();
+    expect(component.formError).toMatch(/Level “Year” in dimension “plannedEndDate” needs a time function/);
+  });
+
+  it('marks the empty source of a named level as required and invalid in the form', async () => {
+    const { bridge, component, fixture } = mfgForm();
+    await recipe(bridge);
+    component.cubeForm.dimensions[0]!.expanded = true;
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const selects = Array.from(host.querySelectorAll<HTMLSelectElement>('.level-src-cell select'));
+    expect(selects.length).toBe(3);
+    expect(selects.every((s) => s.classList.contains('form-input--invalid'))).toBe(true);
+    expect(selects.every((s) => s.getAttribute('aria-invalid') === 'true')).toBe(true);
+    const head = host.querySelector('.levels-grid__head')!;
+    expect(head.textContent).toMatch(/Source \(date field\)\s*\*/);
+
+    await setField(bridge, 'dimensions.0.hierarchies.0.levels.0.sourceProperty', 'plannedEndDate');
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.level-src-cell .form-input--invalid').length).toBe(0);
+  });
+});

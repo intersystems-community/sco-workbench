@@ -47,6 +47,7 @@ import {
   showsResultPreview,
   pretty,
   hasInput,
+  pendingStepIndex,
 } from './tool-format';
 
 /**
@@ -77,7 +78,7 @@ interface Run {
 }
 
 /**
- * The embedded SCO Workbench AI assistant — a native Angular port of the
+ * The embedded Workbench Bot (the SCO Workbench AI assistant) — a native Angular port of the
  * standalone chat UI. Renders an assistant turn as a timeline (prose + tool/skill
  * steps + summary), streams tokens over SSE, gates state-changing IRIS actions
  * behind an inline approval card, and asks tabbed questions inline.
@@ -199,19 +200,21 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
   get composerPlaceholder(): string {
     if (!this.aiEnabled) return AI_KEY_MISSING_PLACEHOLDER;
     if (this.streaming()) return 'Waiting for the response…';
-    return this.isEmpty() && !this.input ? this.placeholder() : 'Ask the assistant…';
+    return this.isEmpty() && !this.input ? this.placeholder() : 'Ask the Bot…';
   }
 
   // ---- Animated input placeholder (only for a fresh, empty session) ----
   /**
-   * Task suffixes cycled after "Ask the assistant to ", chosen by mode AND by the
+   * Task suffixes cycled after "Ask the Bot to ", chosen by mode AND by the
    * feature page the user is on, so the examples always name something that page
    * can actually do:
    *  - agent  ("worker"): concrete build/deploy tasks it does end-to-end in IRIS.
    *  - guided ("teacher"): learn/walk-me-through tasks it co-pilots in the UI.
    *
-   * Business Process and Scenario Analysis aren't authored in the Workbench yet
-   * (their pages are feature overviews), so their tasks stay explanatory.
+   * Business Process follows its skill: Agent builds, resolves, deploys and runs a
+   * process; Guided draws the tree from the user's SOP (ui_set_field), explains a
+   * node's details and its Run SQL preview, and reads a run's trace. Scenario
+   * Analysis and the other overview pages ("others") stay explanatory.
    */
   private readonly placeholderTasks: Record<AssistantMode, Record<FeatureKey, string[]>> = {
     agent: {
@@ -255,15 +258,15 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
         'deploy this KPI so a dashboard tile can chart it…',
       ],
       'business-process': [
-        'deploy a business process onto the running production…',
-        'list the business processes in this production…',
-        'check whether a business process is currently running…',
-        'trace the messages through a recent process run…',
+        'build a business process from our early-arrival SOP…',
+        'resolve the SQL for every decision node in this process…',
+        'deploy this process and run it on a SupplyShipment issue…',
+        'explain why this issue’s analysis took the No branch…',
       ],
       others: [
         'explain what SCO Scenario Analysis can do…',
         'explain how ML-Based Forecasting works in SCO…',
-        'tell me about the AI Assistant for business users…',
+        'tell me about the SCO AI Assistant for business users…',
         'explain the Track & Trace service…',
       ],
       'issue-management': [
@@ -317,15 +320,15 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
         'help me choose a cube and measure for this KPI…',
       ],
       'business-process': [
-        'explain what Business Process Language is…',
-        'explain how a business process differs from a data pipeline…',
-        'walk me through the key concepts on this page…',
-        'show me where business processes are authored today…',
+        'help me turn our late-shipment SOP into a decision tree…',
+        'add a Switch that branches on the shipment quantity…',
+        'walk me through testing a decision node before I deploy…',
+        'explain why this analysis run took the No branch…',
       ],
       others: [
         'explain what SCO Scenario Analysis can do…',
         'explain how ML-Based Forecasting works in SCO…',
-        'tell me about the AI Assistant for business users…',
+        'tell me about the SCO AI Assistant for business users…',
         'explain the Track & Trace service…',
       ],
       'issue-management': [
@@ -342,17 +345,17 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
       ],
     },
   };
-  private readonly placeholderPrefix = 'Ask the assistant to ';
+  private readonly placeholderPrefix = 'Ask the Bot to ';
   /** The animated input placeholder: prefix + a task typed out character-by-character. */
   placeholder = signal(this.placeholderPrefix);
   /**
    * The empty-chat greeting — one line, no supporting text.
    *
    * A statement rather than a question, because the composer's animated placeholder
-   * ("Ask the assistant to …") already does the asking, and it rotates real per-page
+   * ("Ask the Bot to …") already does the asking, and it rotates real per-page
    * examples — so this line deliberately does not list capabilities as well.
    */
-  readonly greeting = 'Ask anything about SCO and build it with AI';
+  readonly greeting = 'Ask anything about SCO and build it with the Bot';
   /** Whether the composer textarea is focused (drives the container's focus ring). */
   composerFocused = false;
   private placeholderTimer: ReturnType<typeof setTimeout> | null = null;
@@ -450,7 +453,7 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
 
   /**
    * Typewriter for the empty-composer placeholder: types the current task one
-   * character at a time after the fixed "Ask the assistant to " prefix, holds it
+   * character at a time after the fixed "Ask the Bot to " prefix, holds it
    * for ~3s, then moves to the next task and retypes. Self-scheduling via
    * setTimeout (no interval); it keeps running but only shows while the textarea
    * is empty (Angular's placeholder attribute).
@@ -587,10 +590,10 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
               this.appendToken(run.turn, data.text);
               break;
             case 'tool_use':
-              this.startStep(run.turn, data.name, data.input);
+              this.startStep(run.turn, data.name, data.input, data.id);
               break;
             case 'tool_result':
-              this.resolveStep(run.turn, data.ok, data.text);
+              this.resolveStep(run.turn, data.ok, data.text, data.id);
               break;
             case 'confirm_request':
               run.turn.thinking = true;
@@ -800,9 +803,10 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
     this.scrollPending = true;
   }
 
-  private startStep(turn: UiTurn, name: string, input: unknown): void {
+  private startStep(turn: UiTurn, name: string, input: unknown, toolId?: string): void {
     turn.items.push({
       kind: 'step',
+      ...(toolId ? { toolId } : {}),
       name,
       label: stepLabel(name, input),
       toolName: stepToolName(name, input),
@@ -815,19 +819,15 @@ export class AssistantPanelComponent implements OnInit, AfterViewChecked, OnDest
     this.scrollPending = true;
   }
 
-  private resolveStep(turn: UiTurn, ok: boolean, outputText: string): void {
-    // Resolve the most recent running step.
-    for (let i = turn.items.length - 1; i >= 0; i--) {
-      const it = turn.items[i]!;
-      if (it.kind === 'step' && it.status === 'running') {
-        it.status = ok ? 'done' : 'error';
-        // Some tools (e.g. Read) return large content we don't preview — the
-        // label already says what happened (which file). Skip their result.
-        if (showsResultPreview(it.name)) {
-          it.summary = summarizeToolResult(outputText) || undefined;
-          it.output = prettyToolResult(outputText) || undefined;
-        }
-        break;
+  private resolveStep(turn: UiTurn, ok: boolean, outputText: string, toolId?: string): void {
+    const it = turn.items[pendingStepIndex(turn.items, toolId)];
+    if (it && it.kind === 'step') {
+      it.status = ok ? 'done' : 'error';
+      // Some tools (e.g. Read) return large content we don't preview — the
+      // label already says what happened (which file). Skip their result.
+      if (showsResultPreview(it.name)) {
+        it.summary = summarizeToolResult(outputText) || undefined;
+        it.output = prettyToolResult(outputText) || undefined;
       }
     }
     turn.thinking = true; // agent may act again (e.g. hidden ask) — keep spinner

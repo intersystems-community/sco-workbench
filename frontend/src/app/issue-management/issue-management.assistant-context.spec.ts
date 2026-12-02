@@ -40,6 +40,8 @@ function setup(opts: { counts?: unknown; rows?: IssueRow[]; issue?: IssueDetail 
     counts: vi.fn(() => (opts.counts === 'error' ? throwError(() => new Error('nope')) : of({ counts: COUNTS }))),
     list: vi.fn(() => of({ issues: rows, totalCount: rows.length, truncated: false, cap: 1000 })),
     get: vi.fn(() => of({ issue: opts.issue ?? { ...row(), triggerType: 'KPI', issueData: '{"shortfall":40}', resolutionNote: null, latestAnalysis: null } })),
+    // The detail pane asks which Workbench processes could analyse the issue.
+    analysisProcesses: vi.fn(() => of({ processes: [] })),
   };
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({

@@ -1,0 +1,21 @@
+{
+  "_comment": "Shared lockstep contract for the two humanizers: frontend/src/app/dashboard/humanize.ts (humanizeField) and backend/src/dashboard/humanize-label.ts (humanizeLabel). Both must be byte-identical so a chart TITLE reads the same as the dropdown. humanize.spec.ts and humanize-label.test.ts each assert (a) their ACRONYMS set equals `acronyms` here and (b) every case's input humanizes to `expected`. Editing one humanizer without the other then fails a test. Add a case or an acronym here when either humanizer changes.",
+  "acronyms": ["UID", "ID", "URL", "SCAC", "SLA", "BOM", "KPI"],
+  "cases": [
+    { "input": "productCategory", "expected": "Product Category" },
+    { "input": "quantityStatus", "expected": "Quantity Status" },
+    { "input": "recordCreatedTime", "expected": "Record Created Time" },
+    { "input": "order.line.id", "expected": "Order Line ID" },
+    { "input": "last_updated_time", "expected": "Last Updated Time" },
+    { "input": "salesOrderId", "expected": "Sales Order ID" },
+    { "input": "scacCode", "expected": "SCAC Code" },
+    { "input": "bomType", "expected": "BOM Type" },
+    { "input": "bomUrl", "expected": "BOM URL" },
+    { "input": "slaTarget", "expected": "SLA Target" },
+    { "input": "kpiName", "expected": "KPI Name" },
+    { "input": "uid", "expected": "UID" },
+    { "input": "Region", "expected": "Region" },
+    { "input": "Product Category", "expected": "Product Category" },
+    { "input": "", "expected": "" }
+  ]
+}

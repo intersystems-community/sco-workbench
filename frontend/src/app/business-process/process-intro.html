@@ -1,0 +1,120 @@
+<div class="fi-page page--reading">
+  <div class="fi-wrap">
+
+    <app-page-header heading="Business Processes" />
+
+    <!-- 1. Overview -->
+    <div class="bp-intro-section">
+      <div class="bp-intro-section-label">Overview</div>
+      <p class="fi-lede">
+        A <strong>business process</strong> automates a supply chain workflow in Supply Chain Orchestrator (SCO). 
+        Business processes support a wide range of use cases, from data integration logic in pipelines 
+        and standard operating procedures (SOPs) for risk resolution to action logic in agentic 
+        workflows. Processes can be triggered by various events, such as a file arriving, an 
+        external system invocation, a scheduled event, or an issue identified by SCO. </p>
+        <p class="fi-lede">
+        The current version of SCO Workbench supports a focused subset of these broader SCO 
+        capabilities: SOP-based issue resolution driven entirely by data available within the 
+        SCO instance. Users can define an SOP step by step through the visual UI or describe 
+        it in natural language through the chatbot. SCO Workbench uses AI to translate the 
+        business-level process definition into an executable SCO business process, which 
+        can then be deployed to the SCO instance and applied to issue resolution.
+      </p>
+    </div>
+
+    <hr class="bp-intro-rule" />
+
+    <!-- 2. Beyond SCO Workbench -->
+    <div class="bp-intro-section">
+      <div class="bp-intro-section-label">Beyond SCO Workbench</div>
+      <div class="bp-intro-beyond">
+        <p class="fi-lede" style="margin:0">The following capabilities are supported by the broader SCO platform but are not currently covered by SCO Workbench:</p>
+        <div class="im-intro-bullet-list">
+          <div class="im-intro-bullet-item">
+            <span class="im-intro-bullet-dot"></span>
+            <span><strong>External services and data integration:</strong> Incorporating external services or accessing data outside SCO as part of business process execution.</span>
+          </div>
+          <div class="im-intro-bullet-item">
+            <span class="im-intro-bullet-dot"></span>
+            <span><strong>Data integration workflows:</strong> Creating and executing data integration pipelines using Data Transformation Language (DTL).</span>
+          </div>
+          <div class="im-intro-bullet-item">
+            <span class="im-intro-bullet-dot"></span>
+            <span><strong>Human-in-the-loop processes:</strong> Pausing a business process at designated steps to wait for human input, approval, or intervention before continuing execution.</span>
+          </div>
+          <div class="im-intro-bullet-item">
+            <span class="im-intro-bullet-dot"></span>
+            <span><strong>Agentic action flows:</strong> Building agentic workflows that autonomously invoke tools, perform actions, or coordinate multi-step tasks.</span>
+          </div>
+          <div class="im-intro-bullet-item">
+            <span class="im-intro-bullet-dot"></span>
+            <span><strong>Advanced SCO capabilities:</strong> Invoking other SCO capabilities, such as machine learning (ML), scenario analysis, and advanced analytics or decision-support functions, within business processes.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="bp-intro-rule" />
+
+    <!-- 3. How to Use -->
+    <div class="bp-intro-section">
+      <div class="bp-intro-section-label">How to Use</div>
+      <ol class="bp-steps">
+        <li class="bp-step">
+          <span class="bp-step__num">1</span>
+          <div class="bp-step__body">
+            <div class="bp-step__title">Explore Built-in Examples</div>
+            <p class="bp-step__desc">SCO Workbench comes with four example business processes. Open one to see how a supply chain SOP becomes a flowchart of decisions, and what each decision checks. The examples are read-only. To change one, duplicate it and edit your copy.</p>
+            <ul class="bp-builtins">
+              @for (ex of examples; track ex.key) {
+                <li class="bp-builtin">
+                  <div class="bp-builtin__title"><span class="bp-builtin__icon" aria-hidden="true">{{ ex.icon }}</span>{{ ex.title }}</div>
+                  <p class="bp-builtin__desc">{{ ex.desc }}</p>
+                  <button type="button" class="bp-example__open" [attr.data-testid]="'open-example-' + ex.key"
+                    [disabled]="opening() !== null" (click)="openExample.emit(ex.key)">{{ opening() === ex.key ? 'Opening…' : 'Open example →' }}</button>
+                </li>
+              }
+            </ul>
+          </div>
+        </li>
+        <li class="bp-step">
+          <span class="bp-step__num">2</span>
+          <div>
+            <div class="bp-step__title">Define Your SOP Workflow</div>
+            <p class="bp-step__desc">Create an SOP workflow step by step using the visual flowchart UI, or describe the workflow in natural language through the chatbot. AI translates the description into a structured, natural-language process definition.</p>
+          </div>
+        </li>
+        <li class="bp-step">
+          <span class="bp-step__num">3</span>
+          <div>
+            <div class="bp-step__title">Generate and Deploy the Business Process</div>
+            <p class="bp-step__desc">Invoke AI to convert the process definition into an executable SCO business process, then deploy it directly to your SCO instance.</p>
+          </div>
+        </li>
+        <li class="bp-step">
+          <span class="bp-step__num">4</span>
+          <div>
+            <div class="bp-step__title">Test and Trace Business Logic</div>
+            <p class="bp-step__desc">Apply the deployed business process to an existing issue in your SCO instance. Execute the workflow and trace its decision flow through the UI to understand how business rules are evaluated and decisions are made.</p>
+          </div>
+        </li>
+        <li class="bp-step">
+          <span class="bp-step__num">5</span>
+          <div>
+            <div class="bp-step__title">Revise and Compare Versions</div>
+            <p class="bp-step__desc">Modify the business logic and generate a new version of the business process. Deploy and test the revised version to observe how changes in business logic affect workflow execution and outcomes.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="bp-intro-tip" data-testid="bp-intro-tutorial">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.5"/>
+        <path d="M8 7v4M8 5.5v.5"/>
+      </svg>
+      <span>For a step-by-step tutorial, see <a class="bp-intro-link" [href]="tutorial.url" target="_blank" rel="noopener noreferrer">{{ tutorial.title }}</a> on the InterSystems Developer Community.</span>
+    </div>
+
+  </div>
+</div>

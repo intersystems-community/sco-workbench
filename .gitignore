@@ -69,3 +69,11 @@ awscli/
 
 # Compiled JDBC test helper — build artifact (Docker + predev recompile it).
 backend/jdbc-helper/*.class
+
+# Postman VS Code extension workspace files (generated locally; nothing in the repo uses them).
+.postman/
+postman/
+
+# Version shown in the sidebar, written by scripts/write-version.mjs before every
+# frontend dev, build and test run (see docs/development.md, "Releases").
+frontend/src/app/core/version.generated.ts

@@ -1,15 +1,20 @@
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { WorkbenchBridgeService, type GuidedFormController, type SetFieldResult } from '../core/workbench-bridge.service';
 import {
   IssueService,
+  apiErrorMessage,
   type IssueBand,
   type IssueCategoryGroup,
   type IssueCounts,
   type IssueDetail,
   type IssueRow,
 } from '../services/issue.service';
+import type { ProcessSummary } from '../services/analysis.models';
+import { AnalysisCardComponent } from './analysis-card';
+import { detailSections } from './analysis-state';
+import { AnalysisProcessLookup } from './analysis-processes';
 
 interface CategoryItem {
   group: IssueCategoryGroup;
@@ -41,7 +46,7 @@ export const SNAPSHOT_ROW_CAP = 25;
 @Component({
   selector: 'app-issue-management',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, AnalysisCardComponent],
   templateUrl: './issue-management.html',
   styleUrl: './issue-management.css',
 })
@@ -63,6 +68,14 @@ export class IssueManagementComponent implements OnInit, OnDestroy {
   readonly selectedIssue = signal<IssueDetail | null>(null);
   readonly loadingIssue = signal(false);
   readonly issueError = signal<string | null>(null);
+
+  /** Deployed Workbench processes for the open issue's impacted type; null while unknown. */
+  readonly analysisProcesses = signal<readonly ProcessSummary[] | null>(null);
+
+  /** Which of the analysis card, the "What now?" tile and the resolution note show. */
+  readonly sections = computed(() =>
+    detailSections(this.selectedIssue(), this.loadingIssue(), this.analysisProcesses()),
+  );
 
   /**
    * Registered on the bridge so the assistant can see what is on screen — the nav
@@ -136,6 +149,7 @@ export class IssueManagementComponent implements OnInit, OnDestroy {
     try {
       const res = await firstValueFrom(this.issueService.get(uid));
       this.selectedIssue.set(res.issue);
+      this.loadAnalysisProcesses(res.issue);
     } catch {
       this.selectedIssue.set(null);
     } finally {
@@ -148,10 +162,14 @@ export class IssueManagementComponent implements OnInit, OnDestroy {
   private resolveCountsReady!: () => void;
   private readonly countsReady = new Promise<void>((res) => { this.resolveCountsReady = res; });
 
+  private readonly processLookup: AnalysisProcessLookup;
+
   constructor(
     private issueService: IssueService,
     private bridge: WorkbenchBridgeService,
-  ) {}
+  ) {
+    this.processLookup = new AnalysisProcessLookup(issueService);
+  }
 
   ngOnInit(): void {
     this.bridge.register(this.guidedController);
@@ -326,12 +344,14 @@ export class IssueManagementComponent implements OnInit, OnDestroy {
       latestAnalysis: null,
     });
     this.issueError.set(null);
+    this.analysisProcesses.set(null);
     this.loadingIssue.set(true);
     this.issueService.get(row.uid).subscribe({
       next: (res) => {
         if (this.selectedIssue()?.uid !== row.uid) return;
         this.selectedIssue.set(res.issue);
         this.loadingIssue.set(false);
+        this.loadAnalysisProcesses(res.issue);
       },
       error: (err) => {
         if (this.selectedIssue()?.uid !== row.uid) return;
@@ -339,6 +359,39 @@ export class IssueManagementComponent implements OnInit, OnDestroy {
         this.loadingIssue.set(false);
       },
     });
+  }
+
+  private loadAnalysisProcesses(issue: IssueDetail): void {
+    this.analysisProcesses.set(null);
+    this.processLookup.forType(issue.impactedObjectType).subscribe((list) => {
+      if (this.selectedIssue()?.uid === issue.uid) this.analysisProcesses.set(list);
+    });
+  }
+
+  /** The analysis card re-read the issue after a run finished. */
+  onIssueRefreshed(issue: IssueDetail): void {
+    if (this.selectedIssue()?.uid !== issue.uid) return;
+    this.selectedIssue.set(issue);
+    this.updateRow(issue);
+  }
+
+  /** The issue was closed from the analysis card: show it closed and recount the nav. */
+  onIssueClosed(issue: IssueDetail): void {
+    this.onIssueRefreshed(issue);
+    this.issueService.counts().subscribe({
+      next: (res) => {
+        this.counts.set(res.counts);
+        this.buildNav(Object.keys(res.counts.byKpi).sort());
+      },
+      // The old badges stay; the next page visit recounts.
+      error: () => undefined,
+    });
+  }
+
+  private updateRow(issue: IssueDetail): void {
+    this.issues.update((rows) =>
+      rows.map((r) => (r.uid === issue.uid ? { ...r, status: issue.status } : r)),
+    );
   }
 
   back(): void {
@@ -384,8 +437,6 @@ function isCategoryGroup(value: string): value is IssueCategoryGroup {
   return (CATEGORY_GROUPS as readonly string[]).includes(value);
 }
 
-/** The backend's error envelope is { error, code } (see error-middleware.ts). */
 function messageOf(err: unknown): string {
-  const e = err as { error?: { error?: string }; message?: string } | null;
-  return e?.error?.error || e?.message || 'Could not load issues.';
+  return apiErrorMessage(err, 'Could not load issues.');
 }

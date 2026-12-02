@@ -40,4 +40,4 @@ export const AI_KEY_MISSING_SHORT = 'Claude key not provided.';
 /** The explanation shown where there is room for one (modal, toast). Says what to
  *  do about it, and that the rest of the workbench is unaffected. */
 export const AI_KEY_MISSING_MESSAGE =
-  'Claude key not provided. This action is handled by the AI assistant, which needs AWS Bedrock credentials configured on the server (AWS_BEARER_TOKEN_BEDROCK, or AWS_PROFILE, or AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY, plus AWS_REGION and ANTHROPIC_MODEL). Everything else in the workbench keeps working without it.';
+  'Claude key not provided. This action is handled by the Workbench Bot, which needs AWS Bedrock credentials configured on the server (AWS_BEARER_TOKEN_BEDROCK, or AWS_PROFILE, or AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY, plus AWS_REGION and ANTHROPIC_MODEL). Everything else in the workbench keeps working without it.';

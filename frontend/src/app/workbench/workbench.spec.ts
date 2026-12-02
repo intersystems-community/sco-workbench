@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { WorkbenchComponent } from './workbench';
 import { WorkbenchBridgeService } from '../core/workbench-bridge.service';
+import { APP_VERSION } from '../core/version.generated';
 
 /**
  * The sidebar hierarchy: a "Getting Started" heading over Introduction and Load
@@ -49,10 +50,11 @@ describe('WorkbenchComponent — sidebar hierarchy', () => {
     return { fixture, el, component: fixture.componentInstance };
   }
 
-  /** Every sidebar row, in render order, as label + which tier it sits in. */
+  /** Every sidebar row, in render order, as label + which tier it sits in. The label is
+   *  the page name alone: a child's badge ("New") is a separate element, not part of it. */
   function rows(el: HTMLElement) {
     return Array.from(el.querySelectorAll('.nav-list .nav-item')).map((li) => ({
-      label: li.textContent?.trim(),
+      label: (li.querySelector('.nav-item__label') ?? li).textContent?.trim(),
       tier: li.classList.contains('nav-item--parent') ? 'group'
         : li.classList.contains('nav-item--child') ? 'child'
         : 'top',
@@ -147,7 +149,10 @@ describe('WorkbenchComponent — sidebar hierarchy', () => {
     const { el } = mount();
     const footer = el.querySelector('[data-testid="sidebar-footer"]');
     expect(footer?.querySelector('[data-testid="sidebar-version"]')?.textContent?.trim())
-      .toBe('Version: 1.0.0');
+      .toBe(`Version: ${APP_VERSION}`);
+    // The value itself is generated from package.json; its format is tested in
+    // scripts/test/. Here, just that it is real and not the old hard-coded string.
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+(\+dev)?( \([0-9a-f]+(, modified)?\))?$/);
     expect(footer?.querySelector('[data-testid="sidebar-credit"]')?.textContent?.trim())
       .toBe('Originally built by InterSystems supply chain team');
     // The footer is the last child of the sidebar (pinned below the nav list).
@@ -198,6 +203,21 @@ describe('WorkbenchComponent — sidebar hierarchy', () => {
       expect(rows(el).filter((r) => r.tier === 'group').some((r) => r.active)).toBe(false);
       expect(rows(el).filter((r) => r.active)).toHaveLength(1);
     }
+  });
+
+  it('shows the "New" badge next to Business Processes only, and keeps it after a visit', () => {
+    const { el, fixture } = mount();
+    const badges = () => Array.from(el.querySelectorAll('.nav-list .nav-badge'));
+
+    expect(badges()).toHaveLength(1);
+    expect(badges()[0]!.textContent!.trim()).toBe('New');
+    expect(badges()[0]!.closest('[data-testid]')!.getAttribute('data-testid')).toBe('nav-business-process');
+
+    click(el, 'nav-business-process');
+    fixture.detectChanges();
+    click(el, 'nav-kpi');
+    fixture.detectChanges();
+    expect(badges()).toHaveLength(1);
   });
 
   it('restores the page named by ?view= and highlights it inside the group', () => {

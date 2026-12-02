@@ -61,6 +61,21 @@ describe('emitSdkMessage', () => {
     expect((events[0]!.data as { ok: boolean }).ok).toBe(false);
   });
 
+  it('tool_use and tool_result carry the call id, so results of tools run in parallel land on their own call', () => {
+    const { writer: sse, events } = captureWriter();
+    const ctx = newEmitContext();
+    emitSdkMessage(sse, { type: 'assistant', message: { content: [
+      { type: 'tool_use', id: 'a', name: 'mcp__sco__sco_ai_assistant_status', input: {} },
+      { type: 'tool_use', id: 'b', name: 'mcp__sco__sco_list_properties', input: { className: 'SC.Data.SupplyShipment' } },
+    ] } } as never, ctx);
+    // The second call finishes first.
+    emitSdkMessage(sse, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b', content: JSON.stringify({ ok: true, properties: [] }) }] } } as never, ctx);
+    emitSdkMessage(sse, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: JSON.stringify({ ok: true, status: {} }) }] } } as never, ctx);
+    expect(events.map((e) => [e.event, (e.data as { id?: string }).id])).toEqual([
+      ['tool_use', 'a'], ['tool_use', 'b'], ['tool_result', 'b'], ['tool_result', 'a'],
+    ]);
+  });
+
   it('suppresses ToolSearch tool_use and its matching tool_result', () => {
     const { writer, events } = captureWriter();
     const ctx = newEmitContext();

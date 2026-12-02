@@ -171,7 +171,7 @@
             <span class="kpi-intro-step-num">2</span>
             <div class="kpi-intro-step-body">
               <div class="kpi-intro-step-title">Create a new KPI</div>
-              <div class="kpi-intro-step-desc">Click <strong>+</strong> in the left panel. Define the KPI name, select the underlying cube and measure, set dimension breakdowns, and configure thresholds. Use the AI Assistant for help selecting the right measure or structuring your thresholds.</div>
+              <div class="kpi-intro-step-desc">Click <strong>+</strong> in the left panel. Define the KPI name, select the underlying cube and measure, set dimension breakdowns, and configure thresholds. Use the Workbench Bot for help selecting the right measure or structuring your thresholds.</div>
             </div>
           </div>
           <div class="kpi-intro-step">
@@ -189,7 +189,7 @@
           <circle cx="8" cy="8" r="6.5"/>
           <path d="M8 7v4M8 5.5v.5"/>
         </svg>
-        <span>Before creating a KPI, make sure the relevant Analytics Cube exists and has the data loaded. Ask the AI Assistant if you need help choosing the right cube or measure for your metric.</span>
+        <span>Before creating a KPI, make sure the relevant Analytics Cube exists and has the data loaded. Ask the Workbench Bot if you need help choosing the right cube or measure for your metric.</span>
       </div>
 
     </div>
@@ -626,7 +626,9 @@
             </select>
 
             <label class="form-label">Analysis Service</label>
-            <input class="form-input" [axGuide]="'analysisService'" [(ngModel)]="form.analysisService" placeholder="BPL service for issue resolution (optional)" />
+            <app-analysis-service-field [axGuide]="'analysisService'"
+                                        [baseObject]="form.baseObject"
+                                        [(value)]="form.analysisService"></app-analysis-service-field>
           </ng-container>
         </div>
       </div>

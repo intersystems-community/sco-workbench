@@ -1,5 +1,5 @@
 import { humanizeField, humanizeCubeName, ACRONYMS, isStrictIso, humanizeTimestamp, timestampColumns } from './humanize';
-import lockstep from '../../../../ci/humanize-lockstep.json' with { type: 'json' };
+import lockstep from '../../../../shared/fixtures/humanize-lockstep.json' with { type: 'json' };
 
 describe('humanizeField (Change 5 / M1)', () => {
   it('splits camelCase into Title Case words', () => {
@@ -28,7 +28,7 @@ describe('humanizeField (Change 5 / M1)', () => {
   });
 
   // Lockstep guard: humanizeField MUST agree with the backend twin humanizeLabel
-  // (ci/humanize-lockstep.json). backend/test/unit/humanize-label.test.ts asserts
+  // (shared/fixtures/humanize-lockstep.json). backend/test/unit/humanize-label.test.ts asserts
   // the same fixture, so if either humanizer's output or acronym set drifts, one of
   // the two suites goes red. (Cross-workspace sharing of the code itself is awkward
   // here — separate tsconfig/build — so the CONTRACT is shared instead of the code.)

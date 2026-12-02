@@ -1,7 +1,7 @@
 // backend/test/unit/humanize-label.test.ts
 import { describe, it, expect } from 'vitest';
 import { humanizeLabel, ACRONYMS } from '../../src/dashboard/humanize-label.js';
-import lockstep from '../../../ci/humanize-lockstep.json' with { type: 'json' };
+import lockstep from '../../../shared/fixtures/humanize-lockstep.json' with { type: 'json' };
 
 // The backend twin of the FE humanizeField (frontend/src/app/dashboard/humanize.ts).
 // Same word-splitting + acronym allow-list, so a chart TITLE built on the backend
@@ -33,7 +33,7 @@ describe('humanizeLabel — chart titling twin of the FE humanizeField', () => {
   });
 
   // Lockstep guard: humanizeLabel MUST agree with the FE humanizeField
-  // (ci/humanize-lockstep.json). frontend/src/app/dashboard/humanize.spec.ts asserts
+  // (shared/fixtures/humanize-lockstep.json). frontend/src/app/dashboard/humanize.spec.ts asserts
   // the same fixture, so if either humanizer's output or acronym set drifts, one of
   // the two suites goes red. The CONTRACT is shared (the fixture); the code is not,
   // because the two workspaces build under separate tsconfigs.

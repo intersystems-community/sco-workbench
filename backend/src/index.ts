@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   const frontendDir = resolve(here, '..', 'public');
 
-  const app = createApp({ env, iris, db, frontendDir });
+  const app = createApp({ env, iris, db, frontendDir, seedSampleProcess: true });
 
   const server = app.listen(env.PORT, env.BIND_HOST, () => {
     // eslint-disable-next-line no-console

@@ -10,7 +10,7 @@ import { KpiHealthService } from '../dashboard/services/kpi-health.service';
 import { DashboardChartService, type CubeShape } from '../dashboard/services/dashboard-chart.service';
 import { composeCondition } from '../cube/condition-mdx';
 import type { MemberRefInput } from '../cube/member-ref';
-import scenarios from '../../../../test/fixtures/agent-mdx-scenarios.json' with { type: 'json' };
+import scenarios from '../../../../shared/fixtures/agent-mdx-scenarios.json' with { type: 'json' };
 
 /**
  * C18 / SC-2715 — Option 1 (guided scenarios G1–G4): the golden MDX a competent

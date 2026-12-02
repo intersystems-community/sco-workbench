@@ -88,7 +88,7 @@
       <div class="ac-intro-section">
         <div class="ac-intro-section-label">Learn the Concepts</div>
         <p class="ac-intro-text">
-          New to cubes? Pick a question and the AI Assistant will answer it for your SCO instance.
+          New to cubes? Pick a question and the Workbench Bot will answer it for your SCO instance.
         </p>
         <div class="ac-question-list" data-testid="cube-intro-questions">
           <button
@@ -153,14 +153,14 @@
             <span class="ac-intro-step-num">2</span>
             <div class="ac-intro-step-body">
               <div class="ac-intro-step-title">Create a new cube</div>
-              <div class="ac-intro-step-desc">Click <strong>+</strong> in the left panel, give the cube a name, and select the SCO data object it will be built on. Add dimensions and measures to define the analytical structure. Use the AI Assistant for suggestions based on your use case.</div>
+              <div class="ac-intro-step-desc">Click <strong>+</strong> in the left panel, give the cube a name, and select the SCO data object it will be built on. Add dimensions and measures to define the analytical structure. Use the Workbench Bot for suggestions based on your use case.</div>
             </div>
           </div>
           <div class="ac-intro-step">
             <span class="ac-intro-step-num">3</span>
             <div class="ac-intro-step-body">
               <div class="ac-intro-step-title">Edit a saved cube</div>
-              <div class="ac-intro-step-desc">Select an existing cube from the left panel to update its dimensions or measures. Use the AI Assistant to help refine the structure or troubleshoot unexpected results in your dashboards.</div>
+              <div class="ac-intro-step-desc">Select an existing cube from the left panel to update its dimensions or measures. Use the Workbench Bot to help refine the structure or troubleshoot unexpected results in your dashboards.</div>
             </div>
           </div>
         </div>
@@ -171,7 +171,7 @@
           <circle cx="8" cy="8" r="6.5"/>
           <path d="M8 7v4M8 5.5v.5"/>
         </svg>
-        <span>Not sure which dimensions or measures to define? Ask the AI Assistant — describe the supply chain metric you want to track and it can suggest a cube structure.</span>
+        <span>Not sure which dimensions or measures to define? Ask the Workbench Bot — describe the supply chain metric you want to track and it can suggest a cube structure.</span>
       </div>
 
     </div>
@@ -415,7 +415,7 @@
                 <input class="form-input" [axGuide]="'dimensions.' + di + '.displayName'" [(ngModel)]="dim.displayName" placeholder="e.g. Order Date" />
 
                 <label class="form-label">Type</label>
-                <select class="form-input form-select" [axGuide]="'dimensions.' + di + '.type'" [(ngModel)]="dim.type">
+                <select class="form-input form-select" [axGuide]="'dimensions.' + di + '.type'" [(ngModel)]="dim.type" (ngModelChange)="onDimensionTypeChange(dim)">
                   <option *ngFor="let t of DIM_TYPES" [value]="t">{{ t }}</option>
                 </select>
               </div>
@@ -461,7 +461,7 @@
                       <div class="levels-grid__head">
                         <span>Level <span class="required">*</span></span>
                         <span>Display Name</span>
-                        <span>Source ({{ isTimeDimension(dim) ? 'date field' : 'value' }}) <span class="required" *ngIf="!isTimeDimension(dim)">*</span></span>
+                        <span>Source ({{ isTimeDimension(dim) ? 'date field' : 'value' }}) <span class="required">*</span></span>
                         <span *ngIf="isTimeDimension(dim)">Time Function <span class="required">*</span></span>
                         <span *ngIf="!isTimeDimension(dim)">Ranges <span class="info-icon" tabindex="0" data-tooltip-align="end" data-tooltip="Ranges turn a number into labels, e.g. hours late ≤ 24 → OnTime, &gt; 24 → Late. The labels become the level members, so you can filter and group by them." aria-label="About ranges">?</span></span>
                         <span></span>
@@ -483,17 +483,23 @@
                              Property → pick from the base class's properties;
                              Expression → free-text ObjectScript. -->
                         <div class="level-field level-field--src level-src-cell">
-                          <span class="level-field__label">Source ({{ isTimeDimension(dim) ? 'date field' : 'value' }}) <span class="required" *ngIf="!isTimeDimension(dim)">*</span></span>
+                          <span class="level-field__label">Source ({{ isTimeDimension(dim) ? 'date field' : 'value' }}) <span class="required">*</span></span>
                           <div class="src-cell" [axGuide]="'dimensions.' + di + '.hierarchies.' + hi + '.levels.' + li + '.sourceProperty'">
                             <div class="src-kind">
-                              <label><input type="radio" [name]="'src-' + di + '-' + hi + '-' + li" value="property" [(ngModel)]="l.srcKind" /> Property</label>
-                              <label><input type="radio" [name]="'src-' + di + '-' + hi + '-' + li" value="expression" [(ngModel)]="l.srcKind" /> Expression</label>
+                              <label><input type="radio" [name]="'src-' + di + '-' + hi + '-' + li" value="property" [ngModel]="l.srcKind" (ngModelChange)="onLevelSourceChange(dim, l, 'srcKind', $event)" /> Property</label>
+                              <label><input type="radio" [name]="'src-' + di + '-' + hi + '-' + li" value="expression" [ngModel]="l.srcKind" (ngModelChange)="onLevelSourceChange(dim, l, 'srcKind', $event)" /> Expression</label>
                             </div>
-                            <select *ngIf="l.srcKind !== 'expression'" class="form-input form-input--sm form-select" [(ngModel)]="l.sourceProperty" [disabled]="!cubeForm.sourceClass">
+                            <!-- Required: a named level's chosen source must be filled in. On a
+                                 time dimension it is the ONE date field, shared by every level. -->
+                            <select *ngIf="l.srcKind !== 'expression'" class="form-input form-input--sm form-select"
+                                    [class.form-input--invalid]="levelSourceMissing(l)" [attr.aria-invalid]="levelSourceMissing(l)" required
+                                    [ngModel]="l.sourceProperty" (ngModelChange)="onLevelSourceChange(dim, l, 'sourceProperty', $event)" [disabled]="!cubeForm.sourceClass">
                               <option value="">{{ cubeForm.sourceClass ? '— select property —' : '— select source class first —' }}</option>
                               <option *ngFor="let p of sourceClassProperties" [value]="p">{{ p }}</option>
                             </select>
-                            <input *ngIf="l.srcKind === 'expression'" class="form-input form-input--sm" [(ngModel)]="l.sourceExpression" placeholder="e.g. %source.orderStatus" />
+                            <input *ngIf="l.srcKind === 'expression'" class="form-input form-input--sm"
+                                   [class.form-input--invalid]="levelSourceMissing(l)" [attr.aria-invalid]="levelSourceMissing(l)" required
+                                   [ngModel]="l.sourceExpression" (ngModelChange)="onLevelSourceChange(dim, l, 'sourceExpression', $event)" placeholder="e.g. %source.orderStatus" />
                           </div>
                         </div>
 

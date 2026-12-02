@@ -9,7 +9,7 @@
  * The backend keeps a TWIN of this file (backend/test/live-source/helpers/deploy-prompt.ts)
  * instead of importing it, because the two workspaces build under separate tsconfigs
  * — the same reason humanizeLabel is a twin of humanizeField. The shared CONTRACT is
- * `ci/deploy-prompt-lockstep.json`: deploy-prompt.spec.ts and
+ * `shared/fixtures/deploy-prompt-lockstep.json`: deploy-prompt.spec.ts and
  * backend/test/unit/deploy-prompt-lockstep.test.ts assert the same fixture, so if
  * either side's prompt drifts, one of the two suites goes red.
  */

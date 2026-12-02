@@ -1,193 +1,257 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { PageHeaderComponent } from '../shared/page-header';
+import { SAMPLE_ITEM_NAME, SAMPLE_KEY, type BuiltInKey } from './process-intro.content';
+import { scoOffsetMinutes } from './sco-time';
+import { NoOrphansDirective } from '../shared/no-orphans';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { WorkbenchBridgeService, type GuidedFormController, type SetFieldResult } from '../core/workbench-bridge.service';
+import { ProcessService } from '../services/process.service';
+import type { ProcessSummary } from '../services/process.models';
+import { ProcessEditorComponent } from './editor/process-editor';
+import { applyGuidedField } from './guided-fields';
+import { errorMessage } from './process-errors';
+import { ProcessIntroComponent } from './process-intro';
+import { listSnapshot } from './process-snapshot';
+import { stateBadge, type Badge } from './process-state';
 
-interface Example {
-  icon: string;
-  title: string;
-  sop: string;
-  result: string;
+/** Case ids are numeric; anything else in a `?item=` token is rejected unread. */
+const CASE_ID_PATTERN = /^[0-9]{1,12}$/;
+
+/** What is on screen: the list, or one case (`id: null` = a new, unsaved one). */
+interface OpenCase {
+  key: number;
+  id: string | null;
 }
-
-interface Step {
-  title: string;
-  desc: string;
-}
-
-interface Concept {
-  icon: string;
-  title: string;
-  desc: string;
-}
-
-interface DocLink {
-  title: string;
-  sub: string;
-  url: string;
-}
-
-const DOCS = 'https://docs.intersystems.com/supplychain20261/csp/docbook/DocBook.UI.Page.cls';
-
-// Trigger types per the productions overview (EGIN_intro): business services receive
-// input from outside through adapters and can poll on an interval.
-const TRIGGERS: Concept[] = [
-  {
-    icon: '📂',
-    title: 'Data arrives',
-    desc: 'A new file lands in a folder, SFTP/FTP server, or S3 bucket, or new rows appear in a database.',
-  },
-  {
-    icon: '🔌',
-    title: 'Another system calls in',
-    desc: 'An ERP, WMS, carrier, or supplier portal sends a message or calls an API.',
-  },
-  {
-    icon: '⏰',
-    title: 'On a schedule',
-    desc: 'A service checks for new input at a set interval, such as every 5 minutes or every night.',
-  },
-  {
-    icon: '🚨',
-    title: 'Something happens in SCO',
-    desc: 'A KPI flags a problem and raises an issue, or another business process hands off work.',
-  },
-];
-
-const WORKFLOWS: Concept[] = [
-  {
-    icon: '🧾',
-    title: 'Order intake',
-    desc: 'A customer order file arrives. Validate it, add customer and product details, and send it to the ERP.',
-  },
-  {
-    icon: '🚢',
-    title: 'Advance ship notices',
-    desc: 'A supplier sends a ship notice. Update expected receipts and alert the buyer if the quantity is short.',
-  },
-  {
-    icon: '🔄',
-    title: 'Nightly replenishment',
-    desc: 'Each night, compare stock to safety levels and create reorder requests for anything below.',
-  },
-  {
-    icon: '📣',
-    title: 'Delivery updates',
-    desc: 'A carrier reports a delay. Update the shipment and notify customer service and the customer.',
-  },
-];
-
-const VALUES: Concept[] = [
-  {
-    icon: '📏',
-    title: 'Consistent decisions',
-    desc: 'Every order, shipment, and issue is handled by the same rules your best people use, not by whoever happens to pick it up.',
-  },
-  {
-    icon: '⚡',
-    title: 'Faster response',
-    desc: 'Work starts the moment data arrives or an event happens, instead of waiting for someone to notice it.',
-  },
-  {
-    icon: '🎯',
-    title: 'Less manual work',
-    desc: 'Routine hand-offs between systems run on their own, so people spend their time on the decisions that need them.',
-  },
-  {
-    icon: '🤝',
-    title: 'People stay in control',
-    desc: 'Routine cases run end to end. Exceptions go to a person with the facts and a recommendation.',
-  },
-];
-
-const EXAMPLES: Example[] = [
-  {
-    icon: '🚚',
-    title: 'Late sales order',
-    sop: '"If an order for a key customer will ship late, check whether another plant can fill it. Compare cost and delivery date, and ask the planner to approve."',
-    result: 'SCO rates the issue, explains the cause (for example, a delayed part), lists options such as "move the order to another plant" or "wait and expedite shipping" with their cost and time impact, and marks one as recommended.',
-  },
-  {
-    icon: '🏭',
-    title: 'Supplier delay',
-    sop: '"If a supplier confirms a delay, find the production orders that depend on it. Treat any order that puts a customer delivery at risk as high priority and source it from a backup supplier."',
-    result: 'SCO links the delay to the orders it affects, raises the priority of issues that threaten customer dates, and starts the backup-supplier sourcing process for those orders.',
-  },
-  {
-    icon: '📦',
-    title: 'Low inventory',
-    sop: '"If stock falls below safety level, reorder from the preferred supplier. If that supplier can\'t deliver in time, escalate to the buyer."',
-    result: 'SCO handles the usual case the same way every time, and sends only the exceptions to a buyer to decide.',
-  },
-];
-
-const LIFECYCLE: Step[] = [
-  {
-    title: 'SCO detects an issue',
-    desc: 'A KPI finds a record that breaks a business rule, such as an order shipping late. Issues can also come from other systems.',
-  },
-  {
-    title: 'Your SOP runs automatically',
-    desc: 'The business process for that type of issue gathers the facts and applies your decision rules.',
-  },
-  {
-    title: 'The issue is rated and explained',
-    desc: 'SCO records how severe and how urgent the issue is, the root cause, and the business impact.',
-  },
-  {
-    title: 'A decision is made',
-    desc: 'Either the process decides on its own, or a person reviews the options and picks one.',
-  },
-  {
-    title: 'The decision is carried out',
-    desc: 'The process kicks off the actions in your other systems, such as creating a purchase order in the ERP, notifying a supplier, or rebooking a shipment with a carrier. When the actions succeed, the issue closes. If one fails, the issue is flagged for attention.',
-  },
-];
-
-const DOC_LINKS: DocLink[] = [
-  {
-    title: 'Introduction to Interoperability Productions',
-    sub: 'How services, business processes, and operations connect systems',
-    url: `${DOCS}?KEY=EGIN_intro`,
-  },
-  {
-    title: 'Business Processes and Business Logic',
-    sub: 'The kinds of logic a business process can contain',
-    url: `${DOCS}?KEY=EGIN_busproc`,
-  },
-  {
-    title: 'Issue Management',
-    sub: 'How SCO finds, analyzes, and tracks issues',
-    url: `${DOCS}?KEY=SCINTRO_issuemgmt`,
-  },
-  {
-    title: 'Using BPL for Issue Analysis (Tutorial)',
-    sub: 'For developers: building an issue analysis business process',
-    url: `${DOCS}?KEY=SCINTRO_bpl`,
-  },
-  {
-    title: 'Adding and Selecting Workflow Scenarios',
-    sub: 'For developers: offering resolution options to users',
-    url: `${DOCS}?KEY=SCINTRO_workflowscen`,
-  },
-];
 
 /**
- * Business Processes — documentation-only view of workflow automation, including issue analysis.
- * Authoring is not supported in the Workbench yet, so this page explains the business
- * value with examples and links to the SCO docs.
+ * Business Processes — the no-code issue-analysis processes (design §15.4), laid
+ * out like the Cube and KPI pages: a collapsible list of every process on the
+ * left; on the right the decision-tree editor of the open one, or the intro
+ * while none is open.
  */
 @Component({
   selector: 'app-business-process',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent],
+  imports: [ProcessEditorComponent, ProcessIntroComponent, NoOrphansDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './business-process.html',
-  styleUrl: './business-process.css',
+  styleUrls: ['./bp-common.css', './business-process.css'],
 })
-export class BusinessProcessComponent {
-  triggers = TRIGGERS;
-  workflows = WORKFLOWS;
-  values = VALUES;
-  examples = EXAMPLES;
-  lifecycle = LIFECYCLE;
-  docLinks = DOC_LINKS;
+export class BusinessProcessComponent implements OnInit, OnDestroy {
+  private readonly api = inject(ProcessService);
+  private readonly bridge = inject(WorkbenchBridgeService);
+
+  readonly processes = signal<ProcessSummary[]>([]);
+  readonly loading = signal(false);
+  readonly listError = signal<string | null>(null);
+  readonly open = signal<OpenCase | null>(null);
+  /** Single-element list so the editor is re-created per case (`track key`). */
+  readonly openList = computed(() => {
+    const o = this.open();
+    return o ? [o] : [];
+  });
+
+  readonly listCollapsed = signal(false);
+  readonly addingSample = signal(false);
+  readonly sampleError = signal<string | null>(null);
+
+  private readonly editor = viewChild(ProcessEditorComponent);
+  /** The highlighted row: the open case — a new one once its first save gave it an id. */
+  readonly activeId = computed(() => this.editor()?.store.caseId() ?? this.open()?.id ?? null);
+  private nextKey = 1;
+  private listLoad: Promise<void> = Promise.resolve();
+
+  private readonly guidedController: GuidedFormController = {
+    feature: 'business-process',
+    openNewForm: () => this.whenFree(() => this.openNew()),
+    setField: (path, value) => this.setField(path, value),
+    // Show the user the node or branch the assistant is talking about: select it on the canvas.
+    highlight: (target) => this.highlight(target),
+    snapshot: () => this.editor()?.snapshot() ?? listSnapshot(this.processes(), this.loading(), this.listError()),
+    whenListReady: () => this.listLoad,
+    openEntity: (name) => this.openByName(name),
+    // A new process gets its id on first save; read it from the editor so the URL follows.
+    currentItem: () => this.editor()?.store.caseId() ?? this.open()?.id ?? null,
+    restoreItem: (token) => this.restore(token),
+    hasUnsavedEdits: () => this.editor()?.store.dirty() ?? false,
+    resolveUnsaved: (d) => this.resolveUnsaved(d),
+    canLeave: (proceed) => {
+      const ed = this.editor();
+      if (!ed?.store.dirty()) return true;
+      ed.requestLeave(proceed);
+      return false;
+    },
+  };
+
+  ngOnInit(): void {
+    this.bridge.register(this.guidedController);
+    this.listLoad = this.loadList();
+    void this.loadScoClock();
+  }
+
+  /** SCO's offset from UTC, so every time on the page reads in SCO time (sco-time.ts). */
+  private async loadScoClock(): Promise<void> {
+    try {
+      const { offsetMinutes } = await firstValueFrom(this.api.scoNow());
+      if (typeof offsetMinutes === 'number') scoOffsetMinutes.set(offsetMinutes);
+    } catch {
+      // SCO unreachable: the Workbench's times stay in this browser's time.
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.bridge.unregister(this.guidedController);
+  }
+
+  async loadList(): Promise<void> {
+    this.loading.set(true);
+    this.listError.set(null);
+    try {
+      const res = await firstValueFrom(this.api.list());
+      this.processes.set(res.processes);
+    } catch (err) {
+      this.listError.set(errorMessage(err, 'Could not load the business processes.'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  refreshList(): void {
+    this.listLoad = this.loadList();
+  }
+
+  toggleList(): void {
+    this.listCollapsed.update((c) => !c);
+  }
+
+  badge(p: ProcessSummary): Badge {
+    return stateBadge(p);
+  }
+
+  /** "+" in the list header: a new process, once the open one's unsaved edits are resolved. */
+  attemptNew(): void {
+    this.whenFree(() => this.openNew());
+  }
+
+  /** A list row: open that process (the open one's unsaved edits are resolved first). */
+  attemptOpen(id: string): void {
+    if (this.activeId() === id) return;
+    this.whenFree(() => this.openCase(id));
+  }
+
+  /** Empty list: add the sample process (created on first start; this brings it back) and open it. */
+  async addSample(): Promise<void> {
+    this.addingSample.set(true);
+    this.sampleError.set(null);
+    try {
+      const res = await firstValueFrom(this.api.createSample());
+      await (this.listLoad = this.loadList());
+      this.openCase(res.process.id);
+    } catch (err) {
+      this.sampleError.set(errorMessage(err, 'Could not add the sample process.'));
+    } finally {
+      this.addingSample.set(false);
+    }
+  }
+
+  /** The intro example being opened. */
+  readonly openingExample = signal<BuiltInKey | null>(null);
+
+  /**
+   * An intro example's read-only business process: created the first time, then opened.
+   * The sample is opened from the list when it is there (every Workbench starts with it),
+   * and added back when it was deleted.
+   */
+  async openExample(key: BuiltInKey): Promise<void> {
+    this.openingExample.set(key);
+    this.sampleError.set(null);
+    try {
+      const id = key === SAMPLE_KEY ? await this.sampleId() : (await firstValueFrom(this.api.openExample(key))).process.id;
+      await (this.listLoad = this.loadList());
+      this.openCase(id);
+    } catch (err) {
+      this.sampleError.set(errorMessage(err, 'Could not open the example.'));
+    } finally {
+      this.openingExample.set(null);
+    }
+  }
+
+  /** The sample's id: the one in the list, else a newly added one. */
+  private async sampleId(): Promise<string> {
+    await this.listLoad;
+    const listed = this.processes().find((p) => p.itemName === SAMPLE_ITEM_NAME);
+    return listed ? listed.id : (await firstValueFrom(this.api.createSample())).process.id;
+  }
+
+  openNew(): void {
+    this.open.set({ key: this.nextKey++, id: null });
+  }
+
+  openCase(id: string): void {
+    this.open.set({ key: this.nextKey++, id });
+  }
+
+  closeEditor(): void {
+    this.open.set(null);
+    this.refreshList();
+  }
+
+  /** Run a navigation now, or after the open editor's unsaved edits are resolved. */
+  private whenFree(go: () => void): void {
+    const ed = this.editor();
+    if (ed) ed.requestLeave(go);
+    else go();
+  }
+
+  private highlight(target: string): void {
+    const ed = this.editor();
+    if (!ed) return;
+    const t = (target ?? '').trim();
+    const node = /^(?:nodes\.)?(n[1-9][0-9]*)(?:\..*)?$/.exec(t);
+    const edge = /^edges\.([^.]+)(?:\..*)?$/.exec(t);
+    const d = ed.store.draft();
+    if (node && d.nodes.some((n) => n.id === node[1])) ed.store.select({ kind: 'node', id: node[1]! });
+    else if (edge && d.edges.some((e) => e.id === edge[1])) ed.store.select({ kind: 'edge', id: edge[1]! });
+  }
+
+  private setField(path: string, value: unknown): SetFieldResult {
+    const ed = this.editor();
+    if (!ed) return { applied: false, detail: 'Open a process (or start a new one) before setting its fields.' };
+    return applyGuidedField(ed.store, path, value);
+  }
+
+  private async openByName(name: string): Promise<SetFieldResult> {
+    const wanted = (name ?? '').trim().toLowerCase();
+    if (!wanted) return { applied: false, detail: 'A process item name is required.' };
+    await this.listLoad;
+    const hit = this.processes().find((p) => p.itemName.toLowerCase() === wanted);
+    if (!hit) return { applied: false, detail: `No business process is named "${name.trim()}".` };
+    if (this.editor()?.store.dirty()) {
+      return { applied: false, detail: 'The open process has unsaved changes. Save or discard them first.' };
+    }
+    this.openCase(hit.id);
+    return { applied: true, detail: `Opened ${hit.itemName}.` };
+  }
+
+  private async restore(token: string): Promise<boolean> {
+    const id = token.trim();
+    if (!CASE_ID_PATTERN.test(id)) return false;
+    try {
+      await firstValueFrom(this.api.get(id));
+    } catch {
+      return false;
+    }
+    this.openCase(id);
+    return true;
+  }
+
+  private async resolveUnsaved(disposition: 'save' | 'discard'): Promise<SetFieldResult> {
+    const ed = this.editor();
+    if (!ed?.store.dirty()) return { applied: true };
+    if (disposition === 'discard') {
+      ed.store.discard();
+      return { applied: true };
+    }
+    const ok = await ed.save();
+    return ok ? { applied: true } : { applied: false, detail: ed.store.error() ?? 'The process could not be saved.' };
+  }
 }

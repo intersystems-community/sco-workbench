@@ -1,25 +1,187 @@
-/* Business Process is a documentation-only view — shares the feature-info style. */
-@import '../shared/feature-info.css';
+/* Split pane, as on the Cube and KPI pages: the process list on the left, the
+   open process (or the intro) on the right. */
+:host {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
 
-/* Issue analysis section */
-.bp-text { font-size: 13px; line-height: 1.7; color: #3a3a3c; margin: 0 0 16px; }
-.bp-subtitle { font-size: 13px; font-weight: 600; color: #1d1d1f; margin: 20px 0 10px; }
+.bp-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+}
 
-/* SOP examples */
-.bp-examples { display: flex; flex-direction: column; gap: 12px; }
-.bp-example { background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; padding: 16px; }
-.bp-example__title { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
-.bp-example__label { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #0066cc; margin-bottom: 2px; }
-.bp-example__sop { font-size: 13px; line-height: 1.5; color: #3a3a3c; font-style: italic; margin: 0 0 10px; }
-.bp-example__result { font-size: 13px; line-height: 1.5; color: #3a3a3c; margin: 0; }
+/* ── Left panel ──────────────────────────────────────────────── */
+.bp-list-panel {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-right: 1px solid #e0e0e0;
+  overflow: hidden;
+  min-height: 0;
+}
 
-/* Issue lifecycle */
-.bp-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.bp-step { display: flex; gap: 12px; background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; padding: 14px 16px; }
-.bp-step__num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0066cc; color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
-.bp-step__title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
-.bp-step__desc { font-size: 13px; line-height: 1.5; color: #656d76; margin: 0; }
+/* Collapse the list panel — a plain icon button (no border/background). */
+.list-collapse-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: #555;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+.list-collapse-btn:hover { color: #1d1d1f; }
 
-/* Four cards as 2×2; long class names wrap inside the card. */
-.fi-cards { grid-template-columns: repeat(2, 1fr); }
-.fi-card__desc { overflow-wrap: anywhere; }
+/* Collapsed state takes NO column width: a thin strip pinned to the left edge
+   that reveals a floating expand arrow only when the user hovers it. */
+.list-hover-zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 14px;
+  z-index: 5;
+}
+.list-expand-btn {
+  position: absolute;
+  top: 10px;
+  left: 6px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: #555;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.list-expand-btn:hover { color: #1d1d1f; }
+
+/* When the list is collapsed, indent the detail panel so its content clears the
+   floating expand (›) button pinned to the left edge. */
+.bp-page--list-collapsed .bp-detail-panel { padding-left: 34px; }
+
+.count { font-weight: 400; color: #888; }
+
+.add-btn {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #0066cc;
+  background: transparent;
+  color: #0066cc;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+.add-btn:hover { background: #e8f0fb; }
+.add-btn svg { width: 12px; height: 12px; }
+
+/* ── Process list ────────────────────────────────────────────── */
+.bp-list { overflow-y: auto; flex: 1; padding: 4px 0; }
+
+.bp-item {
+  padding: 8px 14px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bp-item:hover { background: #f5f5f7; }
+.bp-item:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -2px; }
+.bp-item--active {
+  background: #e8f0fb;
+  border-left-color: var(--db-accent);
+}
+
+.bp-item-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: #1d1d1f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Lifecycle chip; the tones follow the Cube/KPI chips (draft amber, live green). */
+.bp-status-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e6f4ea;
+  color: #2e7d32;
+}
+.bp-status-tag--neutral { background: #fff8e1; color: #b45e00; }
+.bp-status-tag--info { background: #e8f0fb; color: #0055aa; }
+/* Same as the Data Integration "Ready to Deploy" chip (di-status-tag--ready). */
+.bp-status-tag--ready { background: #e8f0fb; color: #0055aa; }
+.bp-status-tag--warn { background: #fff1e0; color: #a14a00; }
+.bp-status-tag--error { background: #fdeeea; color: #b42318; }
+.bp-row-spinner { margin-right: 2px; }
+
+.bp-list-loading,
+.bp-list-error,
+.bp-list-empty {
+  padding: 16px;
+  font-size: 12px;
+}
+.bp-list-loading { color: #888; font-style: italic; }
+.bp-list-error { color: #cf222e; }
+.bp-list-empty { color: #bbb; font-style: italic; }
+.bp-list-sample {
+  margin: 0 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #0066cc;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.bp-list-sample:hover:not(:disabled) { text-decoration: underline; }
+.bp-list-sample:disabled { color: #888; cursor: default; }
+.bp-list-sample:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
+
+/* ── Right panel ─────────────────────────────────────────────── */
+.bp-detail-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: #f2f2f7;
+}
+/* The editor scrolls its own panes. */
+.bp-detail-panel--editor { overflow: hidden; }
+.bp-editor,
+.bp-intro { flex: 1; min-height: 0; display: flex; flex-direction: column; }

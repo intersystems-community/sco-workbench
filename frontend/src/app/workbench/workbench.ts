@@ -16,6 +16,7 @@ import { IssueManagementComponent } from '../issue-management/issue-management';
 import { LoadSampleDataComponent } from '../load-sample-data/load-sample-data';
 import { AssistantPanelComponent } from '../assistant/assistant-panel';
 import { ToastHostComponent } from '../shared/toast-host';
+import { APP_VERSION } from '../core/version.generated';
 
 interface NavItem {
   label: string;
@@ -30,6 +31,8 @@ interface NavItem {
   active: boolean;
   /** Present on a group header only — the entries nested under it, always shown. */
   children?: NavItem[];
+  /** Optional pill label shown to the right of the item text (e.g. "New"). */
+  badge?: string;
 }
 
 /** Docked assistant panel width bounds (px). */
@@ -72,8 +75,9 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
    *  assistant's page keys can never drift apart. */
   activeView: FeatureKey = 'introduction';
 
-  /** Shown at the bottom of the sidebar. */
-  readonly appVersion = '1.0.0';
+  /** Shown at the bottom of the sidebar. Generated from package.json (and git, when the
+   *  build can see it) by scripts/write-version.mjs; see docs/development.md, "Releases". */
+  readonly appVersion = APP_VERSION;
 
   private navSub?: Subscription;
   private agentPromptSub?: Subscription;
@@ -98,7 +102,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
         { view: 'bi-cubes',         label: FEATURE_LABELS['bi-cubes'],         active: false },
         { view: 'kpi',              label: FEATURE_LABELS['kpi'],              active: false },
         { view: 'issue-management', label: FEATURE_LABELS['issue-management'], active: false },
-        { view: 'business-process', label: FEATURE_LABELS['business-process'], active: false },
+        { view: 'business-process', label: FEATURE_LABELS['business-process'], active: false, badge: 'New' },
         { view: 'others',           label: FEATURE_LABELS['others'],           active: false },
       ],
     },

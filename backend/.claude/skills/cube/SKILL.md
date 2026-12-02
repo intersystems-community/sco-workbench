@@ -126,6 +126,12 @@ being asked**:
 | `Month` | `MonthYear` |
 | `Day`   | `DayMonthYear` |
 
+**And it needs its date field** — the one date property all three levels split up.
+Without it SCO cannot compile the cube ("#5001: Time dimension must have a
+sourceProperty or sourceExpression"). In Agent mode it is the dimension's
+`sourceProperty`; in Guided mode set it as a level's `sourceProperty` (the form
+copies it to every level of the dimension). Never leave it out.
+
 Copy those three values EXACTLY as written. They are accepted in both modes, and
 none of them is the obvious guess: there is no `YearNumber`, no plain `Month`, no
 plain `Day`. A month or day level is scoped within its year — that is what makes

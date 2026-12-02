@@ -66,6 +66,9 @@ describe('tool gating metadata', () => {
         'sco_import_class',
         'sco_update_kpi',
         'sco_update_production',
+        'sco_deploy_process',
+        'sco_delete_process',
+        'sco_run_issue_analysis',
       ].sort(),
     );
   });
@@ -128,8 +131,9 @@ describe('createScoMcpServer', () => {
     // sco_list_config_items, sco_remove_config_item) + 6 discovery lookups
     // (sco_list_cubes, sco_cube_detail, sco_cube_members, sco_list_data_objects,
     // sco_get_data_object, sco_row_count) + 1 data-integration generator + 5 KPI
-    // + 4 guided ui_* + 1 ui_report_status = 34.
-    expect(ALL_TOOL_NAMES.length).toBe(34);
+    // + 4 guided ui_* + 1 ui_report_status + 14 business-process + 5 SCO AI Assistant
+    // (incl. sco_ask_data_question, the data-query skill) = 53.
+    expect(ALL_TOOL_NAMES.length).toBe(53);
   });
 });
 
@@ -644,5 +648,36 @@ describe('CONTEXT_LOOKUP_TOOLS', () => {
     expect(isContextLookupTool(qualifiedToolName('sco_list_cubes'))).toBe(true);
     expect(isContextLookupTool('sco_build_cube')).toBe(false);
     expect(isContextLookupTool(qualifiedToolName('sco_build_cube'))).toBe(false);
+  });
+});
+
+
+describe('business-process tools', () => {
+  it('guided mode may read a process, its plan, a preview and a trace — never generate, save or deploy', () => {
+    for (const t of ['sco_get_process', 'sco_validate_process_definition', 'sco_plan_process_deploy', 'sco_preview_node_sql', 'sco_list_records', 'sco_get_analysis_trace']) {
+      expect(isContextLookupTool(t), t).toBe(true);
+    }
+    for (const t of ['sco_generate_node_sql', 'sco_save_node_logic', 'sco_add_named_output', 'sco_deploy_process', 'sco_delete_process', 'sco_run_issue_analysis']) {
+      expect(isContextLookupTool(t), t).toBe(false);
+    }
+  });
+
+  it('deploy, delete and run are gated (audited); generate and save write no SCO state', () => {
+    expect(isStateChanging('sco_deploy_process')).toBe(true);
+    expect(isStateChanging('sco_delete_process')).toBe(true);
+    expect(isStateChanging('sco_run_issue_analysis')).toBe(true);
+    expect(isStateChanging('sco_generate_node_sql')).toBe(false);
+    expect(isStateChanging('sco_save_node_logic')).toBe(false);
+  });
+
+  it('every process tool is exposed, and without a runtime each one says so instead of crashing', async () => {
+    const { processTools, PROCESS_TOOL_NAMES } = await import('../../src/tools/process-tools.js');
+    const tools = processTools(undefined);
+    expect(tools.map((t) => t.name).sort()).toEqual([...PROCESS_TOOL_NAMES].sort());
+    for (const name of PROCESS_TOOL_NAMES) expect(ALL_TOOL_NAMES).toContain(name);
+    const get = tools.find((t) => t.name === 'sco_get_process')!;
+    const res = await get.handler({ caseId: '1' } as never, undefined);
+    expect(res.isError).toBe(true);
+    expect(JSON.parse((res.content[0] as { text: string }).text).error).toMatch(/not available/);
   });
 });

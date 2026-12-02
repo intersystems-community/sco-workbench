@@ -108,7 +108,8 @@ export interface UiDirective {
 }
 
 /** Lifecycle phase an agent reports back for an entity via `ui_report_status`. */
-export type StatusPhase = 'created' | 'deployed' | 'deleted';
+/** resolved: a business process's decisions were revised in the Workbench (nothing deployed). */
+export type StatusPhase = 'created' | 'deployed' | 'deleted' | 'resolved';
 
 /**
  * A status report from the agent (Agent mode). The agent calls `ui_report_status`

@@ -1,0 +1,9 @@
+/* SQL token colours, shared by the SQL viewer (sql-code.ts) and the SQL editor (sql-editor.ts). */
+.t-keyword { color: #0b4f9c; font-weight: 600; }
+.t-function { color: #6f42c1; }
+.t-string { color: #0a7a46; }
+.t-ident { color: #24292f; }
+.t-number { color: #b35900; }
+.t-marker { color: #a3005f; background: #fbeef5; border-radius: 3px; padding: 0 2px; }
+.t-comment { color: #6a737d; font-style: italic; }
+.t-operator { color: #57606a; }

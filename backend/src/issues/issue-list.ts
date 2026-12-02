@@ -4,10 +4,12 @@
  * filters that fetch it.
  *
  * Two facts about the SCO data drive the whole mapping:
- *  - `severity` and `urgency` are OPEN INTEGERS ("the higher the value, the more
- *    severe" — SC.Core.Data.Internal.Issue), not an enum. The page shows three
- *    bands, so an integer is banded here and a band is turned back into an integer
- *    RANGE filter (SCO numeric filters accept `min..max`) for querying.
+ *  - `severity` and `urgency` are integers on the KPI scale, where 1 is the MOST
+ *    critical: "1 — Most critical", "2 — High", "3 — Medium", "4 — Low",
+ *    "5 — Least critical" (the KPI form's Default Severity). The page shows three
+ *    bands, so an integer is banded here (1–2 High, 3 Medium, 4–5 Low) and a band
+ *    is turned back into an integer RANGE filter (SCO numeric filters accept
+ *    `min..max`) for querying.
  *  - empty values are OMITTED from SCO's JSON, and the Atelier SQL path returns
  *    them as '', so "absent" arrives as undefined, null or ''. Every conversion
  *    below treats all three as absent — Number('') is 0, which would band an
@@ -48,6 +50,8 @@ export interface IssueRow {
 /** An issue row plus the fields only the detail pane shows. */
 export interface IssueDetail extends IssueRow {
   triggerType: string | null;
+  /** The business process SCO runs for this issue (copied from the KPI when the issue was created). */
+  processName: string | null;
   issueData: string | null;
   resolutionNote: string | null;
   latestAnalysis: Record<string, unknown> | null;
@@ -70,28 +74,36 @@ export interface IssueCountRow {
   count: unknown;
 }
 
-/** Band an SCO severity/urgency integer. Absent or non-numeric → null. */
+/** The highest value banded High and the lowest banded Low, on the 1-is-most-critical scale. */
+const HIGH_MAX = 2;
+const LOW_MIN = 4;
+
+/**
+ * Band an SCO severity/urgency integer: 1–2 High, 3 Medium, 4–5 Low. A value
+ * beyond the 1–5 scale bands at its nearest end (0 is High, 9 is Low). Absent or
+ * non-numeric → null.
+ */
 export function bandOf(value: unknown): IssueBand | null {
   const n = asNumber(value);
   if (n === null) return null;
-  if (n >= 3) return 'High';
-  if (n === 2) return 'Medium';
-  return 'Low';
+  if (n <= HIGH_MAX) return 'High';
+  if (n >= LOW_MIN) return 'Low';
+  return 'Medium';
 }
 
 /**
- * The SCO numeric filter that selects a band. `3..` is >= 3, `..1` is <= 1
+ * The SCO numeric filter that selects a band. `..2` is <= 2, `4..` is >= 4
  * (SC.Core.API.ApiBaseImpl splits on ".." and emits >=/<= accordingly). NULL
  * severities match no band, so they appear under no severity category.
  */
 export function bandFilter(band: IssueBand): string {
   switch (band) {
     case 'High':
-      return '3..';
+      return `..${HIGH_MAX}`;
     case 'Medium':
-      return '2..2';
+      return `${HIGH_MAX + 1}..${LOW_MIN - 1}`;
     case 'Low':
-      return '..1';
+      return `${LOW_MIN}..`;
   }
 }
 
@@ -149,6 +161,7 @@ export function toIssueDetail(iss: ScoIssue): IssueDetail {
   return {
     ...toIssueRow(iss),
     triggerType: asString(iss.triggerType),
+    processName: asString(iss.processName),
     issueData: asString(iss.issueData),
     resolutionNote: asString(iss.resolutionNote),
     latestAnalysis:

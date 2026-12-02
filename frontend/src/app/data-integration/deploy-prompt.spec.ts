@@ -1,12 +1,12 @@
 import { buildDeployPrompt } from './deploy-prompt';
 import type { IntegrationJob } from './data-integration';
-import lockstep from '../../../../ci/deploy-prompt-lockstep.json' with { type: 'json' };
+import lockstep from '../../../../shared/fixtures/deploy-prompt-lockstep.json' with { type: 'json' };
 
 // Lockstep guard: the Deploy button's prompt MUST match the backend twin the
 // live-source tier sends through a real agent turn
 // (backend/test/live-source/helpers/deploy-prompt.ts).
 // backend/test/unit/deploy-prompt-lockstep.test.ts asserts the same fixture
-// (ci/deploy-prompt-lockstep.json), so if either implementation drifts, one of the
+// (shared/fixtures/deploy-prompt-lockstep.json), so if either implementation drifts, one of the
 // two suites goes red. The CONTRACT is shared, not the code — the two workspaces
 // build under separate tsconfigs.
 describe('buildDeployPrompt — the Deploy button\'s agent prompt', () => {

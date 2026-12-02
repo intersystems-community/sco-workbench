@@ -143,6 +143,11 @@ describe('HTTP app', () => {
     expect(JSON.stringify(body)).not.toContain('test-bedrock-token');
   });
 
+  it('advertises workflowEnabled:false in /config.json when WORKFLOW_ENABLED is not set (Human decision nodes hidden)', async () => {
+    const body = await json(`${base}/config.json`);
+    expect(body.workflowEnabled).toBe(false);
+  });
+
   it('creates and lists sessions', async () => {
     const created = await json(`${base}/api/sessions`, {
       method: 'POST',

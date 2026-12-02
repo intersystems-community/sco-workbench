@@ -54,10 +54,13 @@ function parseDimensions(cubeBody: string): CubeDimension[] {
     const a = parseAttrs(dim.open);
     if (!a['name']) continue;
     const type = (a['type'] as CubeDimension['type']) || 'data';
-    // For time/age dimensions the generator hoists sourceProperty onto the
-    // <dimension>; the edit form keeps it on the levels, so push it back down
-    // so the form round-trips (mirrors buildDimension's hoist).
-    const dimSource = (type === 'time' || type === 'age') ? a['sourceProperty'] : undefined;
+    // For time/age dimensions the generator hoists the date field (sourceProperty
+    // or sourceExpression) onto the <dimension>; the edit form keeps it on the
+    // levels, so push it back down so the form round-trips (mirrors
+    // buildDimension's hoist).
+    const dimSource: DimSource | undefined = (type === 'time' || type === 'age')
+      ? { sourceProperty: a['sourceProperty'], sourceExpression: a['sourceExpression'] }
+      : undefined;
     dims.push({
       name: a['name'],
       type,
@@ -69,7 +72,13 @@ function parseDimensions(cubeBody: string): CubeDimension[] {
   return dims;
 }
 
-function parseHierarchies(dimBody: string, dimSource?: string): HierarchyDef[] {
+/** A time/age dimension's date field, inherited by its levels. */
+interface DimSource {
+  sourceProperty?: string;
+  sourceExpression?: string;
+}
+
+function parseHierarchies(dimBody: string, dimSource?: DimSource): HierarchyDef[] {
   const hiers: HierarchyDef[] = [];
   for (const h of allTags(dimBody, 'hierarchy')) {
     const a = parseAttrs(h.open);
@@ -82,20 +91,23 @@ function parseHierarchies(dimBody: string, dimSource?: string): HierarchyDef[] {
   return hiers;
 }
 
-function parseLevels(hierBody: string, dimSource?: string): LevelDef[] {
+function parseLevels(hierBody: string, dimSource?: DimSource): LevelDef[] {
   const levels: LevelDef[] = [];
   for (const l of allTags(hierBody, 'level')) {
     const a = parseAttrs(l.open);
     if (!a['name']) continue;
-    // A time-dimension level has no own sourceProperty in the generated XData;
-    // inherit the dimension's so the edit form shows the date field.
-    const sourceProperty = a['sourceProperty'] ?? dimSource;
+    // A time-dimension level has no own source in the generated XData; inherit
+    // the dimension's so the edit form shows the date field. A level keeps ONE
+    // source, so a level that has its own never also inherits the other kind.
+    const ownSource = a['sourceProperty'] !== undefined || a['sourceExpression'] !== undefined;
+    const sourceProperty = ownSource ? a['sourceProperty'] : dimSource?.sourceProperty;
+    const sourceExpression = ownSource ? a['sourceExpression'] : dimSource?.sourceExpression;
     const level: LevelDef = {
       name: a['name'],
       factNumber: Number(a['factNumber']) || 0,
       ...(a['displayName'] && a['displayName'] !== a['name'] ? { displayName: a['displayName'] } : {}),
       ...(sourceProperty ? { sourceProperty } : {}),
-      ...(a['sourceExpression'] ? { sourceExpression: a['sourceExpression'] } : {}),
+      ...(sourceExpression ? { sourceExpression } : {}),
       ...(a['timeFunction'] ? { timeFunction: a['timeFunction'] as LevelDef['timeFunction'] } : {}),
       ...(a['nullReplacement'] ? { nullReplacement: a['nullReplacement'] } : {}),
       ...(a['rangeExpression'] ? { rangeExpression: a['rangeExpression'] } : {}),

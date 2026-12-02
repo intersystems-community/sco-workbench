@@ -1,0 +1,88 @@
+:host { display: block; }
+.ni-empty { padding: 8px 0; }
+.ni-title { font-size: 14px; font-weight: 600; margin: 0 0 10px; display: flex; gap: 6px; align-items: baseline; }
+.ni-kind { width: auto; }
+.di-status { margin-bottom: 10px; }
+/* The interpretation sentence: room before the result variable below it. */
+.di-text { font-size: 13px; line-height: 1.45; margin: 0 0 14px; }
+.di-var { flex: 1; min-width: 0; }
+.ps-pool { width: 90px; }
+/* Header: "Switch n2" and the status tag, whose meaning shows on hover or focus. */
+.ni-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 10px; }
+/* The structure controls share the header line, left-aligned after the title and status. */
+.ni-structure { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ni-structure .ni-kind { padding-top: 2px; padding-bottom: 2px; font-size: 12.5px; }
+.ni-head .ni-title { margin: 0; }
+/* The details' ✕, at the top right of the header. */
+.ni-close { margin-left: auto; }
+.ni-tip { position: relative; display: inline-flex; outline: none; cursor: help; }
+.ni-tip__text {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: max-content; max-width: 280px;
+  padding: 6px 8px; border-radius: 6px; background: #1f2933; color: #fff; font-size: 12px; line-height: 1.4; font-weight: 400;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 18%); white-space: normal;
+}
+/* Immediately on hover (no native title delay), or on keyboard focus — not after a mouse click. */
+.ni-tip:hover .ni-tip__text, .ni-tip:focus-visible .ni-tip__text, .ni-tip:has(:focus-visible) .ni-tip__text { display: block; }
+/* The four sections, split by a light grey rule. */
+.ni-sec { border-top: 1px solid #e3e6ea; padding-top: 12px; margin-top: 12px; }
+.ni-sec-head { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.ni-sec-title { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #1f2328; }
+.di-feedback { margin-top: 4px; }
+/* Apply / Cancel: clear of the feedback box above (16px with the field's 4px gap). */
+.di-feedback__actions { margin-top: 12px; }
+.ni-sec-head .ni-sec-title { margin: 0; }
+
+/* The ⓘ while its technical details are open. */
+.sp-info--open { background: #e8f0fb; color: #0066cc; border-color: #0066cc; }
+/* A branch's fallback setting, and the Label heading with its ⓘ help. */
+.ni-check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 13px; cursor: pointer; }
+.ni-check input { margin-top: 2px; }
+.ni-label-row { display: flex; align-items: center; gap: 6px; }
+.ni-info { width: 14px; height: 14px; color: var(--db-text-secondary, #5f6b7a); }
+.ni-tip:hover .ni-info, .ni-tip:focus-visible .ni-info { color: #0066cc; }
+.ni-tip__text--wide { width: 340px; max-width: 340px; display: none; flex-direction: column; gap: 3px; padding: 8px 10px; }
+.ni-tip:hover .ni-tip__text--wide, .ni-tip:focus-visible .ni-tip__text--wide, .ni-tip:has(:focus-visible) .ni-tip__text--wide { display: flex; }
+.ni-tip__text--wide strong { margin-top: 4px; }
+.ni-help-row { display: block; }
+/* A help card in a tooltip: a title, short points, links you can reach. The invisible
+   strip above it keeps it open while the pointer moves onto it. */
+.ni-tip__text--card { padding: 10px 12px; font-size: 12px; line-height: 1.45; cursor: default; }
+/* A card opens from the start of its header row, not from the ⓘ, so an ⓘ at the end of a long
+   heading can't push it past the panel's edge (the panel clips what overflows). It is as wide
+   as its text, up to 420px or the row's width. */
+.ni-head, .ni-sec-head, .ni-label-row { position: relative; }
+.ni-tip:has(> .ni-tip__text--card) { position: static; }
+/* In the node's header (as tall as its kind picker), the ⓘ's hover area runs the row's full
+   height: moving down from the ⓘ to its card never leaves it (the card's bridge covers the rest). */
+.ni-head > .ni-tip { align-self: stretch; align-items: center; }
+.ni-tip > .ni-tip__text--card { left: 0; right: auto; width: max-content; max-width: min(420px, 100%); box-sizing: border-box; }
+/* No line left with just a word or two: the browser evens out where each line breaks. */
+.ni-card, .ni-card li { text-wrap: pretty; }
+.ni-tip__text--card::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.ni-tip:focus-within .ni-tip__text--card { display: block; }
+.ni-card__title { display: block; margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: #fff; }
+.ni-card__list { margin: 0; padding-left: 16px; list-style: disc; }
+.ni-card__list li { margin: 0 0 4px; }
+.ni-card__list li:last-child { margin-bottom: 0; }
+.ni-card__foot { display: block; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 18%); color: #c9d1da; }
+.ni-card a, .ni-card__link {
+  color: #9ccaff; text-decoration: underline; text-underline-offset: 2px; background: none; border: none; padding: 0;
+  font: inherit; cursor: pointer;
+}
+.ni-card a:hover, .ni-card__link:hover { color: #c7e0ff; }
+.ni-card a:focus-visible, .ni-card__link:focus-visible { outline: 2px solid #9ccaff; outline-offset: 1px; border-radius: 2px; }
+.ni-card__sub { display: block; margin: 8px 0 3px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #c9d1da; }
+.ni-card__title + .ni-card__sub { margin-top: 0; }
+.ni-tip__text--wide code, .ni-card code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; background: rgb(255 255 255 / 14%); border-radius: 3px; padding: 0 3px; }
+
+/* Groups the process settings so the shipped sample can freeze them at once. */
+.ni-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+/* A bare icon toggle in a section header (the SQL preview's eye): no box, blue when on. */
+.ni-icon-toggle {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+  border: none; background: none; border-radius: 4px; color: var(--db-text-secondary, #5f6b7a); cursor: pointer;
+}
+.ni-icon-toggle svg { width: 16px; height: 16px; }
+.ni-icon-toggle:hover:not(:disabled), .ni-icon-toggle--on { color: #0066cc; }
+.ni-icon-toggle:disabled { opacity: 0.45; cursor: default; }
+.ni-icon-toggle:focus-visible { outline: 2px solid var(--db-focus, #0066cc); outline-offset: 1px; }

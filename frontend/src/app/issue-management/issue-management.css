@@ -132,6 +132,9 @@
   color: #0055b3;
 }
 
+/* An open issue: full width, no categories column (Back brings it back). */
+.im-shell--detail .im-nav { display: none; }
+
 /* ── Right content ────────────────────────────────────── */
 
 .im-content {
@@ -410,8 +413,7 @@
 /* ── Issue detail ─────────────────────────────────────── */
 
 .im-detail-main {
-  padding: 24px 36px 48px;
-  max-width: 720px;
+  padding: 16px 20px 48px;
   display: flex;
   flex-direction: column;
   gap: 0;

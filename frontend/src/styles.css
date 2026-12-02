@@ -1,6 +1,8 @@
 /* You can add global styles to this file, and also import other style files */
 
 @import "tailwindcss";
+/* SQL token colours: the decision details and the chat's SQL blocks (markdown.pipe.ts) read the same. */
+@import "./app/business-process/sql-tokens.css";
 
 /* Visually-hidden but present for assistive tech — used by the dashboard's persistent
    live regions (Change 8), which must stay in the DOM so a text change is announced. */
@@ -98,6 +100,10 @@
 .form-input[readonly] { color: #888; cursor: default; background: #f0f0f0; }
 .form-input[readonly]:focus { border-color: var(--db-border); background: #f0f0f0; }
 .form-input:disabled { background: #f0f0f2; color: #aaa; cursor: not-allowed; }
+/* A required field that is still empty (e.g. a cube level's chosen source). After the
+   .form-input rules and more specific, so it wins over the default and focus borders. */
+.form-input.form-input--invalid,
+.form-input.form-input--invalid:focus { border-color: var(--db-danger); }
 .form-textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
 .form-select { cursor: pointer; }
 .checkbox-label {
@@ -172,6 +178,16 @@
   border-radius: 8px; padding: 12px; overflow: auto; margin: 0 0 8px;
 }
 .markdown pre code { background: none; border: none; padding: 0; }
+/* SQL in the chat, laid out like the decision details (sql-code.ts). */
+.markdown pre.md-sql {
+  padding: 8px 0; background: #f7f9fb; border-color: #e3e7ec; max-height: 320px;
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #24292f;
+}
+.markdown pre.md-sql code { font: inherit; }
+.md-sql__line { display: flex; white-space: pre; padding: 0 10px 0 0; }
+.md-sql__line:hover { background: #eef3f8; }
+.md-sql__n { flex: none; width: 2.6em; padding-right: 10px; text-align: right; color: #a0a8b3; user-select: none; }
+.md-sql__code { flex: 1; min-width: 0; }
 .markdown table { border-collapse: collapse; margin: 0 0 8px; width: 100%; }
 .markdown th, .markdown td { border: 1px solid #e3e6ea; padding: 6px 10px; text-align: left; vertical-align: top; }
 .markdown th { background: #f6f8fa; font-weight: 600; }
@@ -346,4 +362,21 @@
   top: calc(100% + 1px);
   border-top-color: transparent;
   border-bottom-color: #1d1d1f;
+}
+
+/* Render to the RIGHT of the element, on its own line — for an icon right after a short
+   title near the top or bottom of a scroll container, where above and below are clipped. */
+[data-tooltip-pos="right"]::after {
+  bottom: auto;
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+[data-tooltip-pos="right"]::before {
+  bottom: auto;
+  top: 50%;
+  left: calc(100% - 2px);
+  transform: translateY(-50%);
+  border-top-color: transparent;
+  border-right-color: #1d1d1f;
 }

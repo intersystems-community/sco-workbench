@@ -529,3 +529,102 @@ describe('validateIntegrationDefinition', () => {
     ).toMatch(/host/);
   });
 });
+
+describe('batch markers (design §14.4)', () => {
+  const sqlDef = () =>
+    fileDef({
+      adapter: 'SQL',
+      service: { dsn: 'jdbc:IRIS://h:1972/SC', query: 'SELECT ID, Name, Type FROM t', credentials: 'C' },
+    });
+  const namesOf = (def: IntegrationDefinition) => integrationClassNames(def.id, sanitizeIntegrationName(def.name));
+
+  for (const [adapter, service] of [
+    ['File', { filePath: '/tmp/in', fileSpec: '*.csv' }],
+    ['FTP', { host: 'h', path: '/in', fileSpec: '*.csv' }],
+    ['SFTP', { host: 'h', path: '/in', credentials: 'C', fileSpec: '*.csv' }],
+    ['Cloud', { bucket: 'b' }],
+  ] as const) {
+    it(`${adapter}: Begin before the loop, End(ok, failed, status) after it — also on the error path`, () => {
+      const def = fileDef({ adapter, service });
+      const src = generateBusinessServiceClass(def, namesOf(def))!;
+      const begin = src.indexOf('Set tBatch = ..WorkbenchBatchBegin(pInput)');
+      const loop = src.indexOf('While ');
+      const tryAt = src.indexOf('    Try {');
+      const catchAt = src.indexOf('} Catch ex {');
+      const end = src.indexOf('Do ..WorkbenchBatchEnd(tBatch, tOk, tFailed, tSC)');
+      const quit = src.indexOf('    Quit tSC\n}');
+      expect(src).toContain('Set tOk = 0, tFailed = 0');
+      expect(begin).toBeGreaterThan(-1);
+      expect(begin).toBeLessThan(tryAt);
+      expect(tryAt).toBeLessThan(loop);
+      // End sits AFTER the Catch, so a thrown error still ends the batch (as failed).
+      expect(end).toBeGreaterThan(catchAt);
+      expect(end).toBeLessThan(quit);
+    });
+  }
+
+  it('counts ok and failed rows on each send, and still stops at the first failed send', () => {
+    const def = fileDef();
+    const src = generateBusinessServiceClass(def, namesOf(def))!;
+    expect(src).toContain(
+      `Set tSC = ..SendRequestSync("${namesOf(def).bpConfigName}", tRequest, .tResponse)\n` +
+        '            If $$$ISOK(tSC) { Set tOk = tOk + 1 } Else { Set tFailed = tFailed + 1 }\n' +
+        '            Quit:$$$ISERR(tSC)',
+    );
+    // Header and no-header variants both count.
+    const noHeader = fileDef({ process: { ...fileDef().process, hasHeader: false } });
+    expect(generateBusinessServiceClass(noHeader, namesOf(noHeader))!).toContain('Set tOk = tOk + 1');
+  });
+
+  it('compiles and runs WITHOUT the Workbench system classes: existence check + $ClassMethod, never a static reference', () => {
+    const def = fileDef();
+    const src = generateBusinessServiceClass(def, namesOf(def))!;
+    expect(src).toContain('If ##class(%Dictionary.CompiledClass).%ExistsId("SC.Workbench.Integration.Batch") {');
+    expect(src).toContain('$ClassMethod("SC.Workbench.Integration.Batch", "Begin", "job123", ..%ConfigName, ..WorkbenchBatchSource(pInput))');
+    expect(src).not.toContain('##class(SC.Workbench.Integration.Batch)');
+    // Every marker call is inside a Try, so a marker can never fail the load.
+    expect(src).toMatch(/Method WorkbenchBatchBegin[\s\S]*?Try \{[\s\S]*?\$ClassMethod[\s\S]*?\} Catch \{/);
+    expect(src).toMatch(/Method WorkbenchBatchEnd[\s\S]*?Try \{\s*Do:\$IsObject\(pBatch\) pBatch\.End\(pOk, pFailed, pStatus\)\s*\} Catch \{/);
+  });
+
+  it('the marker methods follow the ObjectScript rules verified live (no QUIT with an argument in Try, no // comments)', () => {
+    const def = fileDef();
+    const src = generateBusinessServiceClass(def, namesOf(def))!;
+    expect(src.split('\n').filter((l) => /^\/\/(?!\/)/.test(l))).toEqual([]);
+    for (const m of src.matchAll(/Try \{([\s\S]*?)\} Catch/g)) expect(m[1]).not.toMatch(/\bQuit[ \t]+[^\s}]/);
+  });
+
+  it('the batch source name covers File (Filename), FTP/SFTP (Attributes("Filename")) and S3 (Name) inputs', () => {
+    const def = fileDef({ adapter: 'Cloud', service: { bucket: 'b' } });
+    const src = generateBusinessServiceClass(def, namesOf(def))!;
+    expect(src).toContain('$Get(pInput.Attributes("Filename"))');
+    expect(src).toContain('$Property(pInput, "Filename")');
+    expect(src).toContain('$Property(pInput, "Name")');
+  });
+
+  it('SQL source: the BPL records each message (1 on save, 0 in the catchall), guarded the same way', () => {
+    const def = sqlDef();
+    const names = namesOf(def);
+    const src = generateBplClass(def, names);
+    const touch = (ok: number) =>
+      `Do $ClassMethod("SC.Workbench.Integration.Batch", "Touch", "job123", "${names.bsConfigName}", "${names.bpConfigName}", ${ok})`;
+    expect(src).toContain(touch(1));
+    expect(src).toContain(touch(0));
+    // ok=1 only after the save succeeded (after the Throw on error); ok=0 inside the catchall.
+    expect(src.indexOf(touch(1))).toBeGreaterThan(src.indexOf('CreateFromStatus(status)'));
+    expect(src.indexOf(touch(0))).toBeGreaterThan(src.indexOf('<catchall'));
+    expect(src).not.toContain('##class(SC.Workbench.Integration.Batch)');
+    expect(src.match(/%ExistsId\("SC\.Workbench\.Integration\.Batch"\)/g)).toHaveLength(2);
+  });
+
+  it('file sources: the BPL writes no marker (the business service does)', () => {
+    const def = fileDef();
+    expect(generateBplClass(def, namesOf(def))).not.toContain('SC.Workbench.Integration.Batch');
+  });
+
+  it('an integration id with a quote cannot break out of the string literal', () => {
+    // validateIntegrationDefinition rejects it anyway; the literal is still escaped.
+    const def = { ...sqlDef(), id: 'a"b' };
+    expect(generateBplClass(def, namesOf(def))).toContain('"Touch", "a""b"');
+  });
+});

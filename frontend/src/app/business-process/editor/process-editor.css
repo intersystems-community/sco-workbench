@@ -1,0 +1,35 @@
+:host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pe { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--db-surface); }
+.pe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--db-border); }
+.pe-title { font-size: 15px; font-weight: 600; margin: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-spacer { flex: 1; }
+.pe-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.pe-alert { margin: 8px 16px 0; display: flex; align-items: center; gap: 8px; }
+.pe-builtin > span { flex: 1; }
+.pe-tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--db-border); }
+.pe-tab {
+  font: inherit; font-size: 12.5px; font-weight: 600; padding: 8px 12px; cursor: pointer;
+  background: none; border: none; border-bottom: 2px solid transparent; color: var(--db-text-secondary);
+}
+.pe-tab:disabled { opacity: 0.5; cursor: not-allowed; }
+.pe-tab--active { color: var(--db-accent); border-bottom-color: var(--db-accent); }
+/* Runs waiting for the user's decision on a workflow task. */
+.pe-tab-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 6px;
+  border-radius: 999px; background: #1565c0; color: #fff; font-size: 10.5px; font-weight: 700; vertical-align: 1px;
+}
+.pe-tab:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -2px; }
+.pe-loading { padding: 20px; }
+.pe-design { display: flex; flex: 1; min-height: 0; }
+.pe-canvas { flex: 1; min-width: 0; }
+.pe-inspector { width: 400px; flex: none; border-left: 1px solid var(--db-border); overflow-y: auto; padding: 14px 16px; box-sizing: border-box; }
+/* Grab strip for resizing the node details (as on the chat panel's dock). */
+.pe-resize { flex: none; width: 6px; margin: 0 -3px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
+.pe-resize:hover, .pe-resize:focus-visible, .pe-resize--active { background: rgba(0, 102, 204, 0.18); outline: none; }
+.pe-runs { flex: 1; min-height: 0; }
+
+
+/* Version picker next to the title. */
+.pe-version { display: inline-flex; }
+/* As wide as the version it shows (field-sizing; else the widest option): never cut off. */
+.pe-version__select { font-size: 12.5px; padding: 3px 26px 3px 8px; height: 28px; width: auto; max-width: none; field-sizing: content; }

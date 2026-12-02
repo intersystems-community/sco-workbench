@@ -29,7 +29,7 @@
           [attr.data-testid]="'nav-' + child.view"
           (click)="setActiveNav(child)"
         >
-          {{ child.label }}
+          <span class="nav-item__label">{{ child.label }}</span><span *ngIf="child.badge" class="nav-badge">{{ child.badge }}</span>
         </li>
       </ng-container>
     </ul>
@@ -76,7 +76,7 @@
           <path d="M14 2.5l1.9 5.1a4 4 0 0 0 2.4 2.4l5.2 2-5.2 2a4 4 0 0 0-2.4 2.4L14 21.5l-1.9-5.1a4 4 0 0 0-2.4-2.4l-5.2-2 5.2-2a4 4 0 0 0 2.4-2.4L14 2.5z"/>
           <path d="M6 2l.8 2.2a2 2 0 0 0 1.2 1.2L10.2 6l-2.2.8A2 2 0 0 0 6.8 8L6 10.2 5.2 8A2 2 0 0 0 4 6.8L1.8 6 4 5.2A2 2 0 0 0 5.2 4L6 2z"/>
         </svg>
-        <span>AI Assistant</span>
+        <span>Workbench Bot</span>
       </div>
       <div class="assistant-dock__actions">
         <button class="assistant-dock__btn" type="button" title="New chat" (click)="newChat()">
@@ -109,7 +109,7 @@
   <button
     class="assistant-fab"
     type="button"
-    title="AI Assistant (drag to move)"
+    title="Workbench Bot (drag to move)"
     *ngIf="!chatOpen && chatAllowed"
     [style.right.px]="fabPos?.right ?? null"
     [style.bottom.px]="fabPos?.bottom ?? null"
@@ -126,7 +126,7 @@
       <path d="M14 2.5l1.9 5.1a4 4 0 0 0 2.4 2.4l5.2 2-5.2 2a4 4 0 0 0-2.4 2.4L14 21.5l-1.9-5.1a4 4 0 0 0-2.4-2.4l-5.2-2 5.2-2a4 4 0 0 0 2.4-2.4L14 2.5z"/>
       <path d="M6 2l.8 2.2a2 2 0 0 0 1.2 1.2L10.2 6l-2.2.8A2 2 0 0 0 6.8 8L6 10.2 5.2 8A2 2 0 0 0 4 6.8L1.8 6 4 5.2A2 2 0 0 0 5.2 4L6 2z"/>
     </svg>
-    <span class="assistant-fab__label">AI Assistant</span>
+    <span class="assistant-fab__label">Workbench Bot</span>
   </button>
 
 </div>

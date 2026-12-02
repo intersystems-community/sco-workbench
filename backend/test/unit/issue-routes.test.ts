@@ -130,7 +130,7 @@ describe('GET /api/issues', () => {
     const res = await fetch(`${base}/api/issues?group=severity&value=high`);
     expect(res.status).toBe(200);
     expect(fake.queries).toEqual([
-      { filters: { severity: '3..' }, pageSize: ISSUE_LIST_CAP },
+      { filters: { severity: '..2' }, pageSize: ISSUE_LIST_CAP }, // 1 is the most critical
     ]);
   });
 
@@ -140,7 +140,7 @@ describe('GET /api/issues', () => {
       description: 'Late',
       triggerType: 'KPI',
       triggerObjectId: 'LateDelivery',
-      severity: 2,
+      severity: 3,
       status: 'open',
     }));
     const base = await start(fakeIris({ page: { rows, totalCount: 8281 } }).iris);
@@ -181,9 +181,9 @@ describe('GET /api/issues/counts', () => {
     const base = await start(
       fakeIris({
         countRows: [
-          { tt: 'KPI', toid: 'LateDelivery', sev: 2, st: 'open', c: 8281 },
-          { tt: 'KPI', toid: 'LateDelivery', sev: 3, st: 'workflow', c: 3238 },
-          { tt: 'externalEvent', toid: 'Storm', sev: 1, st: 'closed', c: 641 },
+          { tt: 'KPI', toid: 'LateDelivery', sev: 3, st: 'open', c: 8281 },
+          { tt: 'KPI', toid: 'LateDelivery', sev: 1, st: 'workflow', c: 3238 },
+          { tt: 'externalEvent', toid: 'Storm', sev: 5, st: 'closed', c: 641 },
         ],
       }).iris,
     );

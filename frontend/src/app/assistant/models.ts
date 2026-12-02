@@ -1,5 +1,5 @@
 /**
- * Shared types for the embedded SCO Workbench AI assistant.
+ * Shared types for the embedded Workbench Bot (the SCO Workbench AI assistant).
  *
  * These mirror the backend's SSE contract (see backend/src/server/sse.ts) and the
  * persisted per-turn timeline (TurnEvent). Ported from the original standalone
@@ -85,6 +85,8 @@ export type UiItem =
   | { kind: 'text'; raw: string; dot: 'muted' | 'ok' }
   | {
       kind: 'step';
+      /** The tool call's id (tool_use_id): its result is matched on it. */
+      toolId?: string;
       /** Underlying tool/skill name (e.g. mcp__sco__sco_compile_class or "Skill"). */
       name: string;
       /** Human label shown on the row (e.g. "Compiling SC.Data.Customer"). */

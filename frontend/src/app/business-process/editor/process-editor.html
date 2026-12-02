@@ -1,0 +1,164 @@
+<div class="pe">
+  <header class="pe-bar">
+    <h2 class="pe-title" data-testid="editor-title">{{ title() }}</h2>
+    @if (versions().length) {
+      <!-- The deployed versions: pick one to load it into the editor; Update deploys it. -->
+      <label class="pe-version" title="The version shown in the editor. Pick another deployed version to load it; SCO keeps running its current version until you click Update.">
+        <span class="db-visually-hidden">Version</span>
+        <select class="bp-select pe-version__select" data-testid="version-picker" title="Deployed versions, at SCO time" [disabled]="store.readOnly()" (change)="pickVersion($event)">
+          @if (draftVersion() === null) { <option value="draft" selected>Draft (edited)</option> }
+          @for (v of versions(); track v.rev) {
+            <option [value]="v.rev" [selected]="v.rev === draftVersion()">v{{ v.rev }}{{ v.current ? ' · running in SCO' : '' }} · {{ formatTime(v.deployedAt) }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (badge(); as b) {
+      @if (b.busy) {
+        <span class="bp-spinner" role="status" data-testid="editor-state-spinner" data-tooltip-pos="below" [attr.data-tooltip]="b.title ?? null" [attr.aria-label]="b.label"></span>
+      } @else {
+        <span class="bp-badge bp-badge--{{ b.tone }}" [attr.title]="b.title ?? null" data-testid="editor-state">{{ b.label }}</span>
+      }
+    }
+    @if (store.readOnly()) {
+      <span class="bp-badge" data-testid="built-in-badge" data-tooltip-pos="below" [attr.data-tooltip]="builtInHint">Read-only (SCO built-in)</span>
+    }
+    @if (store.dirty()) { <span class="bp-badge bp-badge--warn" data-testid="unsaved">Unsaved</span> }
+    @if (store.validating()) {
+      <span class="bp-hint" aria-live="polite">Checking…</span>
+    } @else if (errorCount()) {
+      <span class="bp-badge bp-badge--error" data-testid="error-count">{{ errorCount() }} error{{ errorCount() === 1 ? '' : 's' }}</span>
+    } @else if (warningCount()) {
+      <span class="bp-badge bp-badge--warn">{{ warningCount() }} warning{{ warningCount() === 1 ? '' : 's' }}</span>
+    }
+    <span class="pe-spacer"></span>
+    <div class="pe-tools" role="toolbar" aria-label="Process actions">
+      <button type="button" class="bp-icon-btn" data-testid="save" [disabled]="store.readOnly() || !store.dirty() || store.saving()" (click)="save()"
+        data-tooltip-pos="below" [attr.data-tooltip]="store.readOnly() ? builtInHint : store.saving() ? 'Saving…' : store.dirty() ? 'Save the tree (nothing changes in SCO)' : 'Saved'" aria-label="Save">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      </button>
+      <button type="button" class="bp-icon-btn bp-icon-btn--primary" data-testid="deploy" [disabled]="store.saving() || flow.busy() || deploying() || store.conflict()" (click)="startDeploy()"
+        data-tooltip-pos="below" [attr.data-tooltip]="deployHint()" [attr.aria-label]="deployLabel()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+      </button>
+      <button type="button" class="bp-icon-btn" data-testid="duplicate" [disabled]="store.isNew()" (click)="openDuplicate()"
+        data-tooltip-pos="below" data-tooltip-align="end" [attr.data-tooltip]="store.readOnly() ? 'Duplicate it to make your own version to change' : 'Duplicate as a new process'" aria-label="Duplicate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+      <button type="button" class="bp-icon-btn bp-icon-btn--danger" data-testid="delete" [disabled]="store.readOnly() || deleteBusy()" (click)="openDelete()"
+        data-tooltip-pos="below" data-tooltip-align="end" [attr.data-tooltip]="store.readOnly() ? builtInHint : store.everDeployed() ? 'Delete the process and remove it from SCO' : 'Delete the process'" aria-label="Delete">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  @if (store.error(); as e) {
+    <div class="bp-alert bp-alert--error pe-alert" role="alert" data-testid="editor-error">
+      {{ e | withNodeNames }}
+      @if (store.conflict()) { <button type="button" class="bp-btn bp-btn--sm" data-testid="reload" (click)="reloadAfterConflict()">Reload</button> }
+    </div>
+  }
+  @if (store.readOnly()) {
+    <div class="bp-alert bp-alert--info pe-alert pe-builtin" role="note" data-testid="built-in-note">
+      @if (exampleWithoutSql()) {
+        <!-- An intro example: the SOP as a tree, with no SQL yet. -->
+        <span><strong>Read-only example decision tree.</strong> It shows the SOP's steps as nodes, with no SQL yet. To try it, duplicate it and
+          click Create: the Workbench Bot works out each conditional node's SQL with you.</span>
+      } @else {
+        <span><strong>Read-only SCO built-in sample.</strong> Open any conditional node to see how it gets its business data, or deploy the process and
+          run a sample issue analysis in the Test tab. To change it, duplicate it.</span>
+      }
+      <button type="button" class="bp-btn bp-btn--sm bp-btn--primary" data-testid="built-in-duplicate" (click)="openDuplicate()">Duplicate</button>
+    </div>
+  }
+  @if (store.validationError(); as v) { <div class="bp-alert bp-alert--warn pe-alert">{{ v }}</div> }
+  @if (deleteError(); as d) { <div class="bp-alert bp-alert--error pe-alert" role="alert">{{ d }}</div> }
+  @if (caseData()?.state === 'failed' && caseData()?.lastError) {
+    <div class="bp-alert bp-alert--error pe-alert">Last deploy failed: {{ caseData()?.lastError }}</div>
+  }
+
+  <nav class="pe-tabs" role="tablist" aria-label="Process views">
+    <button type="button" role="tab" class="pe-tab" [class.pe-tab--active]="tab() === 'design'" [attr.aria-selected]="tab() === 'design'" (click)="tab.set('design')">Design</button>
+    <button type="button" role="tab" class="pe-tab" data-testid="test-tab" [class.pe-tab--active]="tab() === 'test'" [attr.aria-selected]="tab() === 'test'"
+      [disabled]="store.isNew()" (click)="tab.set('test')">Test@if (waitingDecisions(); as w) { <span class="pe-tab-count" data-testid="test-tab-waiting" data-tooltip-pos="below" [attr.data-tooltip]="waitingHint(w)"><span aria-hidden="true">{{ w }}</span><span class="db-visually-hidden">: {{ waitingHint(w) }}</span></span> }</button>
+    <button type="button" role="tab" class="pe-tab" data-testid="runs-tab" [class.pe-tab--active]="tab() === 'runs'" [attr.aria-selected]="tab() === 'runs'"
+      [disabled]="store.isNew()" (click)="tab.set('runs')">Runs</button>
+  </nav>
+
+  @if (store.loading() && !loaded()) {
+    <p class="bp-hint pe-loading" aria-live="polite">Opening the process…</p>
+  } @else if (tab() === 'design') {
+    <div class="pe-design">
+      <app-tree-canvas class="pe-canvas"
+        [definition]="draft()"
+        [validation]="store.validation()"
+        [nodeStatus]="caseData()?.nodeStatus ?? {}"
+        [selection]="store.selection()"
+        [highlightEdge]="store.highlightEdge()"
+        [readonly]="store.readOnly()"
+        (selected)="onSelect($event)"
+        (labelChanged)="onLabel($event)" />
+      <!-- The node details open when a node or branch is clicked, and close with their ✕ (the canvas then takes the width). -->
+      @if (store.selection()) {
+      <!-- Grab strip between the canvas and the node details, as on the chat panel: drag, arrow keys, double-click to reset. -->
+      <div class="pe-resize" role="separator" aria-orientation="vertical" tabindex="0"
+        aria-label="Resize the node details" title="Drag to resize"
+        [attr.aria-valuenow]="inspectorWidth()" [attr.aria-valuemin]="minInspectorWidth"
+        data-testid="inspector-resize"
+        (pointerdown)="startInspectorResize($event)"
+        (pointermove)="onInspectorResize($event)"
+        (pointerup)="endInspectorResize($event)"
+        (pointercancel)="endInspectorResize($event)"
+        (dblclick)="resetInspectorWidth()"
+        (keydown)="onInspectorResizeKey($event)"></div>
+      <aside class="pe-inspector" aria-label="Inspector" data-testid="inspector" [style.width.px]="inspectorWidth()">
+        <app-node-inspector />
+      </aside>
+      }
+    </div>
+  } @else if (store.caseId(); as id) {
+    @if (tab() === 'test') {
+      <app-test-tab class="pe-runs" [caseId]="id" [bindingType]="caseData()?.deployedBindingType ?? draft().binding.impactedObjectType"
+        [currentRev]="caseData()?.currentRev ?? null" [state]="caseData()?.state ?? 'draft'" [dirty]="store.dirty()" (waiting)="liveWaiting.set($event)" />
+    } @else {
+      <app-runs-tab class="pe-runs" [caseId]="id" />
+    }
+  }
+</div>
+
+@if (flow.open()) {
+  <app-plan-dialog
+    [plan]="flow.plan()"
+    [itemName]="draft().itemName"
+    [nodeTexts]="nodeTexts()"
+    [busy]="flow.busy()"
+    [error]="flow.error()"
+    [notice]="flow.notice()"
+    [result]="flow.result()"
+    (cancelled)="flow.close()"
+    (deploy)="deploy($event)"
+    (resolve)="resolveWithAssistant()" />
+}
+
+@if (confirmDelete()) {
+  <app-delete-dialog [itemName]="draft().itemName" [plan]="deletePlan()" [loading]="deletePlanLoading()" [busy]="deleteBusy()" [error]="deleteDialogError()"
+    (confirmed)="remove($event)" (cancelled)="confirmDelete.set(false)" />
+}
+
+@if (versionPending(); as v) {
+  <app-confirm-dialog [title]="'Switch to v' + v.rev" [message]="v.message" confirmLabel="Switch" cancelLabel="Cancel"
+    (confirmed)="switchVersion(v.rev)" (cancelled)="versionPending.set(null)" />
+}
+
+@if (duplicateOpen()) {
+  <app-name-dialog title="Duplicate as a new process" confirmLabel="Duplicate"
+    hint="The copy is a new draft with its own item name; confirmed SQL is copied with it."
+    [initial]="draft().itemName + ' Copy'" [busy]="duplicateBusy()" [error]="duplicateError()"
+    (submitted)="duplicate($event)" (cancelled)="duplicateOpen.set(false)" />
+}
+
+@if (leavePending()) {
+  <app-confirm-dialog title="Unsaved changes" message="This process has changes that are not saved yet."
+    confirmLabel="Save" tertiaryLabel="Leave without saving" cancelLabel="Keep editing"
+    (confirmed)="saveAndLeave()" (tertiary)="leaveWithoutSaving()" (cancelled)="leavePending.set(null)" />
+}

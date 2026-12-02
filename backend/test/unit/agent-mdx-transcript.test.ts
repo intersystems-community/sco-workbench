@@ -11,7 +11,7 @@
  * as code by none (byte-mirror cross-workspace discipline, spec §3).
  */
 import { describe, it, expect } from 'vitest';
-import scenarios from '../../../test/fixtures/agent-mdx-scenarios.json' with { type: 'json' };
+import scenarios from '../../../shared/fixtures/agent-mdx-scenarios.json' with { type: 'json' };
 import { kpiTools } from '../../src/tools/kpi-tools.js';
 import type { IrisServices } from '../../src/iris/index.js';
 

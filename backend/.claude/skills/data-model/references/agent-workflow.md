@@ -19,7 +19,7 @@ creation directly against SCO the way it builds a cube or a KPI.
    whether they'd like to be walked through creating it. Point them at the **Data
    Model** page: the **+** button in the Objects list creates a custom object; the
    pencil/edit button on a selected object adds a custom attribute. Suggest they
-   switch the assistant to **Guided** mode, where you co-pilot those forms field
+   switch the Workbench Bot to **Guided** mode, where you co-pilot those forms field
    by field (see the guided workflow).
 3. **Do NOT** attempt schema `sco_*` tools to fabricate the object — the Data
    Model is not created by importing a hand-written class here; it's created

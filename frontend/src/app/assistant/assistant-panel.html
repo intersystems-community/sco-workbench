@@ -131,7 +131,7 @@
         rows="1"
         [placeholder]="composerPlaceholder"
         [disabled]="streaming() || !aiEnabled"
-        [attr.title]="aiEnabled ? null : 'The AI assistant needs a Claude provider configured on the server (see CLAUDE_PROVIDER in .env)'"
+        [attr.title]="aiEnabled ? null : 'The Workbench Bot needs a Claude provider configured on the server (see CLAUDE_PROVIDER in .env)'"
         [(ngModel)]="input"
         name="assistantInput"
         (input)="autoGrow(inputEl)"

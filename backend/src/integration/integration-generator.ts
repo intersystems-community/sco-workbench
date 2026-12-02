@@ -19,6 +19,7 @@ import type {
   SourceTypeToken,
   TransformFn,
 } from './integration-definition.model.js';
+import { osStr, sanitizeClassSegment, splitClass, xmlAttr } from '../codegen/escape.js';
 
 /** Package every generated class lives under, keyed by the integration id. */
 export function integrationPackage(id: string): string {
@@ -54,9 +55,7 @@ export function integrationClassNames(id: string, integrationName: string): Inte
  * "ERP Orders" → "ERPOrders"; "3-way" → "P3way". Empty → "Integration".
  */
 export function sanitizeIntegrationName(name: string): string {
-  const cleaned = (name || '').replace(/[^A-Za-z0-9]/g, '');
-  if (!cleaned) return 'Integration';
-  return /^[A-Za-z]/.test(cleaned) ? cleaned : `P${cleaned}`;
+  return sanitizeClassSegment(name, 'Integration');
 }
 
 /** A legal ObjectScript identifier (for property names, class segments). */
@@ -164,20 +163,6 @@ export function validateIntegrationDefinition(def: IntegrationDefinition): strin
 }
 
 /** Split a fully-qualified class name into package + short name. */
-function splitClass(fqn: string): { pkg: string; short: string } {
-  const i = fqn.lastIndexOf('.');
-  return { pkg: fqn.slice(0, i), short: fqn.slice(i + 1) };
-}
-
-/** Escape a string for a single-quoted DTL/BPL XML attribute value. */
-function xmlAttr(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-/** Quote an ObjectScript string literal. */
-function osStr(s: string): string {
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 // ── Request message ────────────────────────────────────────────────
 
@@ -295,14 +280,14 @@ ${openLine}
  Set status = ##class(${names.dtlClass}).Transform(request, .tTarget)
  If $$$ISOK(status) { Set status = tTarget.%Save() }
  If $$$ISERR(status) { Throw ##class(%Exception.StatusException).CreateFromStatus(status) }
-]]>
+${sqlActivityLines(def, names, true)}]]>
 </code>
 <faulthandlers>
 <catchall xpos='200' ypos='450' >
 <code name='Log skipped request' xpos='200' ypos='550' >
 <![CDATA[
 ${bplCatchallBody(def)}
-]]>
+${sqlActivityLines(def, names, false)}]]>
 </code>
 </catchall>
 </faulthandlers>
@@ -312,6 +297,27 @@ ${bplCatchallBody(def)}
 }
 
 }
+`;
+}
+
+/** The batch-marker class the generated pipelines write to (a Workbench system class, design §14.4). */
+export const BATCH_MARKER_CLASS = 'SC.Workbench.Integration.Batch';
+
+/**
+ * SQL sources only: the BPL records each processed message (ok or skipped) on the
+ * pipeline's running SC.Workbench.Integration.Batch row, which gives the AI context
+ * refresh watcher an exact "last activity" time for its quiet rule (design §14.3).
+ *
+ * Guarded by a class-existence check and called through $ClassMethod, so the
+ * pipeline still compiles AND runs on an SCO where the Workbench system classes are
+ * not installed: it then simply records nothing. A marker never fails a record.
+ * Returns "" for file-family sources (their business service writes the markers).
+ */
+function sqlActivityLines(def: IntegrationDefinition, names: IntegrationClassNames, ok: boolean): string {
+  if (def.adapter !== 'SQL') return '';
+  return ` If ##class(%Dictionary.CompiledClass).%ExistsId(${osStr(BATCH_MARKER_CLASS)}) {
+   Try { Do $ClassMethod(${osStr(BATCH_MARKER_CLASS)}, "Touch", ${osStr(String(def.id))}, ${osStr(names.bsConfigName)}, ${osStr(names.bpConfigName)}, ${ok ? 1 : 0}) } Catch { Set tMarker = 0 }
+ }
 `;
 }
 
@@ -488,7 +494,9 @@ function parseBody(def: IntegrationDefinition, names: IntegrationClassNames): st
   // trims the stray CR from a Windows CRLF file, so this handles LF and CRLF both.
   const lineTermPrelude = `        Set ${readerVar}.LineTerminator = $Char(10)\n`;
 
+  // Count every row sent: the batch marker records how many were upserted and failed.
   const send = `            Set tSC = ..SendRequestSync(${osStr(names.bpConfigName)}, tRequest, .tResponse)
+            If $$$ISOK(tSC) { Set tOk = tOk + 1 } Else { Set tFailed = tFailed + 1 }
             Quit:$$$ISERR(tSC)`;
 
   if (def.process.hasHeader) {
@@ -544,6 +552,73 @@ ${send}
 }
 
 /**
+ * The batch-marker methods of a generated file-family business service (design
+ * §14.4): one SC.Workbench.Integration.Batch row per OnProcessInput call — Begin
+ * before the line loop, End(ok, failed, status) after it, on the error path too.
+ * End files an AI context refresh request when rows were upserted, so the refresh
+ * starts the moment a file has fully landed (every row is sent synchronously).
+ *
+ * Decision: the generated service must compile and run on an SCO WITHOUT the
+ * Workbench system classes (pipelines are deployed long before any business
+ * process is). So the marker class is only reached through a class-existence check
+ * and $ClassMethod (no compile-time reference), and every marker call is wrapped in
+ * Try/Catch: without the class, or on any marker failure, the load runs exactly as
+ * before and simply records no batch.
+ */
+function batchMarkerMethods(def: IntegrationDefinition): string {
+  return `/// SCO Workbench batch marker: start one batch row for this file (nothing when the Workbench system classes are absent).
+Method WorkbenchBatchBegin(pInput As %RegisteredObject) As %RegisteredObject
+{
+    Set tBatch = ""
+    Try {
+        If ##class(%Dictionary.CompiledClass).%ExistsId(${osStr(BATCH_MARKER_CLASS)}) {
+            Set tBatch = $ClassMethod(${osStr(BATCH_MARKER_CLASS)}, "Begin", ${osStr(String(def.id))}, ..%ConfigName, ..WorkbenchBatchSource(pInput))
+        }
+    } Catch {
+        Set tBatch = ""
+    }
+    Quit tBatch
+}
+
+/// SCO Workbench batch marker: finish the batch (complete or failed, with its counts). Never fails the load.
+Method WorkbenchBatchEnd(pBatch As %RegisteredObject, pOk As %Integer, pFailed As %Integer, pStatus As %Status)
+{
+    Try {
+        Do:$IsObject(pBatch) pBatch.End(pOk, pFailed, pStatus)
+    } Catch {
+        Set pBatch = ""
+    }
+}
+
+/// The file name of this input: File streams carry Filename, FTP/SFTP streams Attributes("Filename"), S3 inputs Name.
+ClassMethod WorkbenchBatchSource(pInput As %RegisteredObject) As %String
+{
+    Set tName = ""
+    Try {
+        Set tName = $Get(pInput.Attributes("Filename"))
+    } Catch {
+        Set tName = ""
+    }
+    If tName = "" {
+        Try {
+            Set tName = $Property(pInput, "Filename")
+        } Catch {
+            Set tName = ""
+        }
+    }
+    If tName = "" {
+        Try {
+            Set tName = $Property(pInput, "Name")
+        } Catch {
+            Set tName = ""
+        }
+    }
+    Quit tName
+}
+`;
+}
+
+/**
  * Generate the Business Service class for a file-family adapter. Returns null for
  * SQL (which has no generated class — it's configured via production settings).
  */
@@ -573,15 +648,19 @@ Method OnProcessInput(pInput As ${inputType}, Output pOutput As %RegisteredObjec
 {
     Set tSC = $$$OK
     Set tResponse = ""
+    Set tOk = 0, tFailed = 0
+    Set tBatch = ..WorkbenchBatchBegin(pInput)
     Try {
 ${body}
         Set:($IsObject(tResponse)) pOutput = tResponse
     } Catch ex {
         Set tSC = ex.AsStatus()
     }
+    Do ..WorkbenchBatchEnd(tBatch, tOk, tFailed, tSC)
     Quit tSC
 }
 
+${batchMarkerMethods(def)}
 }
 `;
 }

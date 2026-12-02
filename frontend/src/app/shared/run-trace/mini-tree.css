@@ -1,0 +1,116 @@
+:host {
+  display: block;
+  overflow: auto;
+  max-height: 420px;
+  padding: 4px 0 10px;
+}
+
+.mt-svg {
+  display: block;
+  margin: 0 auto;
+  font-family: inherit;
+  overflow: visible;
+}
+
+/* Edges */
+.mt-edge-line {
+  fill: none;
+  stroke: #c9ced6;
+  stroke-width: 1.4;
+}
+.mt-arrow { fill: #c9ced6; }
+.mt-arrow--taken { fill: #0066cc; }
+.mt-edge--taken .mt-edge-line {
+  stroke: #0066cc;
+  stroke-width: 2.4;
+}
+.mt-edge-chip {
+  fill: #ffffff;
+  stroke: #dfe3e8;
+}
+.mt-edge-text {
+  font-size: 10px;
+  fill: #6b7785;
+}
+.mt-edge--taken .mt-edge-chip {
+  fill: #e8f0fb;
+  stroke: #0066cc;
+}
+.mt-edge--taken .mt-edge-text {
+  fill: #0052a3;
+  font-weight: 600;
+}
+
+/* Nodes */
+.mt-box {
+  fill: #ffffff;
+  stroke: #c9ced6;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.mt-text {
+  font-size: 11px;
+  fill: #6b7785;
+}
+.mt-node--start .mt-box { stroke-dasharray: 3 2; }
+
+.mt-node--visited .mt-box {
+  fill: #e8f0fb;
+  stroke: #0066cc;
+  stroke-width: 1.6;
+}
+.mt-node--visited .mt-text { fill: #1d1d1f; }
+.mt-node--leaf.mt-node--visited .mt-box {
+  fill: #e6f4ea;
+  stroke: #1e7e34;
+}
+.mt-node--undetermined .mt-box {
+  fill: #fff8e1;
+  stroke: #b45e00;
+}
+.mt-node--failed .mt-box {
+  fill: #fdecea;
+  stroke: #c62828;
+}
+
+.mt-node--current .mt-box {
+  fill: #ffffff;
+  stroke: #0066cc;
+  stroke-width: 2.2;
+  animation: mt-pulse 1.2s ease-in-out infinite;
+}
+
+.mt-badge {
+  fill: #1d1d1f;
+}
+.mt-badge-text {
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: #ffffff;
+}
+.mt-elapsed {
+  font-size: 10px;
+  font-weight: 600;
+  fill: #0066cc;
+}
+
+@keyframes mt-pulse {
+  0%, 100% { stroke-opacity: 1; stroke-width: 2.2; }
+  50% { stroke-opacity: 0.35; stroke-width: 4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-node--current .mt-box { animation: none; stroke-dasharray: 4 2; }
+}
+
+/* The full text of what the pointer is on, at once (mini-tree.ts). */
+.mt-hover { cursor: default; }
+.mt-hint {
+  position: fixed; z-index: 3000; max-width: 320px; padding: 6px 9px; border-radius: 6px;
+  background: #1d1d1f; color: #fff; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  pointer-events: none; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty;
+}
+.mt-hint--above { transform: translateY(-100%); }
+
+/* A node's name, outside it (as on the design canvas). */
+.mt-name { font-size: 9.5px; fill: #6b7785; }

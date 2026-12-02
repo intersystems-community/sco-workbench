@@ -31,6 +31,8 @@ function setup(rows: IssueRow[] = [row()]) {
     counts: vi.fn(() => of({ counts: COUNTS })),
     list: vi.fn(() => of({ issues: rows, totalCount: rows.length, truncated: false, cap: 1000 })),
     get: vi.fn(() => of({ issue: { ...row() } })),
+    // The detail pane asks which Workbench processes could analyse the issue.
+    analysisProcesses: vi.fn(() => of({ processes: [] })),
   };
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -81,6 +83,8 @@ describe('IssueManagementComponent.openEntity (KPI deep-link)', () => {
       counts: vi.fn(() => countsSubject), // never resolves during this test
       list: vi.fn(() => of({ issues: [row()], totalCount: 1, truncated: false, cap: 1000 })),
       get: vi.fn(() => of({ issue: { ...row() } })),
+      // The detail pane asks which Workbench processes could analyse the issue.
+      analysisProcesses: vi.fn(() => of({ processes: [] })),
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -144,6 +148,8 @@ describe('IssueManagementComponent — `?item=` deep link', () => {
       counts: vi.fn(() => of({ counts: COUNTS })),
       list: vi.fn(() => of({ issues: [], totalCount: 0, truncated: false, cap: 1000 })),
       get: vi.fn(() => throwError(() => new Error('404'))),
+      // The detail pane asks which Workbench processes could analyse the issue.
+      analysisProcesses: vi.fn(() => of({ processes: [] })),
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -181,5 +187,23 @@ describe('IssueManagementComponent — `?item=` deep link', () => {
     expect(await controller.restoreItem!('kpi|Late|Delivery|#g-7')).toBe(true);
 
     expect(component.selectedCategory()?.value).toBe('Late|Delivery');
+  });
+});
+
+describe('IssueManagementComponent — an open issue', () => {
+  it('takes the full width: the categories column goes, and comes back with Back', () => {
+    const { component, fixture } = setup();
+    const el = fixture.nativeElement as HTMLElement;
+    component.selectCategory({ group: 'kpi', value: 'LateDelivery', label: 'LateDelivery' });
+    fixture.detectChanges();
+    const shell = el.querySelector('.im-shell')!;
+    expect(shell.classList).not.toContain('im-shell--detail');
+    component.selectIssue(row());
+    fixture.detectChanges();
+    expect(shell.classList).toContain('im-shell--detail');
+    expect(el.querySelector('.im-detail .im-detail-main')).not.toBeNull();
+    component.back();
+    fixture.detectChanges();
+    expect(shell.classList).not.toContain('im-shell--detail');
   });
 });

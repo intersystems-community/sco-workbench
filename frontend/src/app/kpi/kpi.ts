@@ -27,6 +27,7 @@ import { GuideHighlightDirective } from '../core/guide-highlight.directive';
 import { CloseOnOutsideDirective } from '../core/close-on-outside.directive';
 import { ToastService } from '../core/toast.service';
 import { KpiHealthService, type KpiHealth } from '../dashboard/services/kpi-health.service';
+import { AnalysisServiceFieldComponent } from './analysis-service-field';
 
 /** Narrow a widened operator to the comparison lane. */
 function isComparisonOp(op: ConditionOperator | ComparisonOp): op is ComparisonOp {
@@ -287,7 +288,7 @@ function deriveIssueBreakdown(h: KpiHealth | null): IssueBreakdown {
 @Component({
   selector: 'app-kpi',
   standalone: true,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, GuideHighlightDirective, CloseOnOutsideDirective],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, GuideHighlightDirective, CloseOnOutsideDirective, AnalysisServiceFieldComponent],
   templateUrl: './kpi.html',
   styleUrl: './kpi.css',
   changeDetection: ChangeDetectionStrategy.Default,

@@ -1,0 +1,65 @@
+<ol class="rt-stages" aria-label="Analysis stage">
+  @for (s of stages(); track s.id) {
+    <li class="rt-stage rt-stage--{{ s.state }}" [attr.data-stage]="s.id"
+        [attr.aria-current]="s.state === 'current' ? 'step' : null">
+      <span class="rt-stage-dot" aria-hidden="true"></span>
+      <span class="rt-stage-label">{{ s.label }}</span>
+    </li>
+  }
+</ol>
+
+@if (live().headline) {
+  <div class="rt-headline" [class.rt-headline--failed]="live().stage === 'failed'" aria-live="polite">
+    {{ live().headline | withNodeNames }}
+  </div>
+}
+
+@if (layout(); as l) {
+  <div class="rt-section-label">
+    Decision tree
+    @if (live().revision; as r) {
+      <span class="rt-dim">· {{ r.itemName }}@if (r.rev !== null) { v{{ r.rev }} }</span>
+    }
+  </div>
+  <app-run-trace-tree [layout]="l" [path]="path()" [elapsed]="runningElapsed()" />
+}
+
+@if (live().steps.length) {
+  <div class="rt-section-label">Decision path</div>
+  <ol class="rt-steps">
+    @for (step of live().steps; track step.id) {
+      <li class="rt-step rt-step--{{ statusClass(step) }}" [attr.data-step]="step.nodeId">
+        <button type="button" class="rt-step-row" (click)="toggle(step)" [attr.aria-expanded]="isExpanded(step)">
+          <span class="rt-step-icon" aria-hidden="true"></span>
+          <span class="rt-step-label">{{ step.label || (step.nodeId | nodeName) }}</span>
+          @if (valueOf(step); as v) {
+            <span class="rt-step-value">{{ v }}</span>
+          }
+          @if (answerOf(step); as a) {
+            <span class="rt-step-answer">→ {{ a }}</span>
+          }
+          <span class="rt-step-status">{{ statusLabel(step) }}</span>
+          <span class="rt-step-dur">{{ durationOf(step) }}</span>
+        </button>
+        @if (isExpanded(step)) {
+          <app-run-step-drawer [step]="step" />
+        }
+      </li>
+    }
+  </ol>
+} @else if (!isWorkbenchRun() && live().analysis; as a) {
+  <!-- A process built elsewhere writes no steps: show what SCO itself recorded. -->
+  <p class="rt-note" data-testid="external-run-note">
+    {{ a.processName || 'This process' }} was not built in SCO Workbench, so its steps can't be shown{{ live().terminal ? ': here is what SCO recorded.' : ' while it runs, only its stage.' }}
+  </p>
+  @if (live().terminal) {
+    @if (a.statusMessage) {
+      <div class="rt-section-label">Status message</div>
+      <p class="rt-external-text" data-testid="external-status">{{ a.statusMessage }}</p>
+    }
+    @if (a.supportingData) {
+      <div class="rt-section-label">Supporting data</div>
+      <pre class="rt-external-text rt-external-text--data" data-testid="external-data">{{ a.supportingData }}</pre>
+    }
+  }
+}

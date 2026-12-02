@@ -109,6 +109,32 @@ describe('generateCubeClass', () => {
     expect(yearLevel).not.toContain('sourceProperty=');
   });
 
+  it('hoists a level sourceExpression onto a TIME dimension when no level has a sourceProperty', () => {
+    const cls = generateCubeClass({
+      cubeName: 'TimeExprCube',
+      sourceClass: 'X.Y',
+      dimensions: [
+        {
+          name: 'DateD',
+          type: 'time',
+          hierarchies: [{
+            name: 'H1',
+            levels: [
+              { name: 'Year', sourceExpression: '%source.plannedEndDate', timeFunction: 'Year', factNumber: 2 },
+              { name: 'Month', sourceExpression: '%source.plannedEndDate', timeFunction: 'MonthYear', factNumber: 3 },
+            ],
+          }],
+        },
+      ],
+      measures: [],
+    });
+    const dimLine = cls.split('\n').find((l) => l.includes('<dimension name="DateD"'))!;
+    expect(dimLine).toContain('sourceExpression="%source.plannedEndDate"');
+    expect(dimLine).not.toContain('sourceProperty=');
+    const yearLevel = cls.split('\n').find((l) => l.includes('<level name="Year"'))!;
+    expect(yearLevel).not.toContain('sourceExpression=');
+  });
+
   it('omits optional attributes that have no default and no value (e.g. defaultListing)', () => {
     const cls = generateCubeClass(sampleCube);
     expect(cls).not.toContain('defaultListing=');
@@ -242,7 +268,7 @@ describe('validateCubeDefinition', () => {
     expect(problems.join('\n')).toMatch(/Level "Region\.H1\.Region" needs a source/);
   });
 
-  it('accepts a level sourced by a timeFunction (no sourceProperty/expression)', () => {
+  it('accepts a time dimension whose date field is on the DIMENSION (levels carry only a timeFunction)', () => {
     const problems = validateCubeDefinition({
       ...sampleCube,
       dimensions: [
@@ -254,7 +280,102 @@ describe('validateCubeDefinition', () => {
         },
       ],
     });
-    expect(problems.join('\n')).not.toMatch(/needs a source/);
+    expect(problems).toEqual([]);
+  });
+
+  it('accepts a time dimension whose date field is on a LEVEL (the form shape; the generator hoists it)', () => {
+    const problems = validateCubeDefinition({
+      ...sampleCube,
+      dimensions: [
+        {
+          name: 'DateD',
+          type: 'time',
+          hierarchies: [{
+            name: 'H1',
+            levels: [
+              { name: 'Year', sourceProperty: 'plannedEndDate', timeFunction: 'Year', factNumber: 2 },
+              { name: 'Month', timeFunction: 'MonthYear', factNumber: 4 },
+            ],
+          }],
+        },
+      ],
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it('accepts a time dimension dated by a level sourceExpression', () => {
+    const problems = validateCubeDefinition({
+      ...sampleCube,
+      dimensions: [
+        {
+          name: 'DateD',
+          type: 'time',
+          hierarchies: [{
+            name: 'H1',
+            levels: [{ name: 'Year', sourceExpression: '%source.plannedEndDate', timeFunction: 'Year', factNumber: 2 }],
+          }],
+        },
+      ],
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it('flags a time dimension with time functions but NO date field — IRIS #5001 "Time dimension must have a sourceProperty"', () => {
+    // The Year/Month/Day recipe sets only timeFunction on each level. Without a
+    // date field anywhere the cube class fails to compile with #5001 and a raw
+    // <SUBSCRIPT> in %UpdateFactsList, so this must be caught before compile.
+    const problems = validateCubeDefinition({
+      ...sampleCube,
+      dimensions: [
+        {
+          name: 'plannedEndDate',
+          type: 'time',
+          hierarchies: [{
+            name: 'H1',
+            levels: [
+              { name: 'Year', timeFunction: 'Year', factNumber: 2 },
+              { name: 'Month', timeFunction: 'MonthYear', factNumber: 4 },
+              { name: 'Day', timeFunction: 'DayMonthYear', factNumber: 5 },
+            ],
+          }],
+        },
+      ],
+    });
+    expect(problems.join('\n')).toMatch(/Time dimension "plannedEndDate" needs a date field/);
+  });
+
+  it('flags an AGE dimension with no source field, like a time dimension', () => {
+    const problems = validateCubeDefinition({
+      ...sampleCube,
+      dimensions: [
+        { name: 'AgeD', type: 'age', hierarchies: [{ name: 'H1', levels: [{ name: 'Months', timeFunction: 'Months', factNumber: 2 }] }] },
+      ],
+    });
+    expect(problems.join('\n')).toMatch(/dimension "AgeD" needs a date field/);
+  });
+
+  it('does not flag a missing date field on a DISABLED time dimension (it is not emitted)', () => {
+    const problems = validateCubeDefinition({
+      ...sampleCube,
+      dimensions: [
+        { name: 'DateD', type: 'time', disabled: true, hierarchies: [{ name: 'H1', levels: [{ name: 'Year', timeFunction: 'Year', factNumber: 2 }] }] },
+      ],
+    });
+    expect(problems.join('\n')).not.toMatch(/needs a date field/);
+  });
+
+  it('flags a named time level with no timeFunction', () => {
+    const problems = validateCubeDefinition({
+      ...sampleCube,
+      dimensions: [
+        {
+          name: 'DateD',
+          type: 'time',
+          hierarchies: [{ name: 'H1', levels: [{ name: 'Year', sourceProperty: 'plannedEndDate', factNumber: 2 }] }],
+        },
+      ],
+    });
+    expect(problems.join('\n')).toMatch(/Level "DateD\.H1\.Year" needs a time function/);
   });
 
   it('does NOT require a measure source (a sourceless measure is valid — a COUNT)', () => {

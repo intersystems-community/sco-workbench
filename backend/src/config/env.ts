@@ -91,6 +91,10 @@ const EnvSchema = z
     SCO_PASSWORD: z.string().min(1),
     // Optional prefix if the Atelier API is served under a web-app path prefix.
     SCO_WEB_PREFIX: z.string().optional(),
+    // Human decision (Workflow) nodes in business processes: "1" shows and allows them.
+    // Off by default and when unset, until SCO supports several decisions per analysis
+    // (SC-2864). Internal: deliberately not in .env.example.
+    WORKFLOW_ENABLED: z.string().optional(),
     // ---- IRIS request resilience ----
     // Per-request timeout for the REST clients (Atelier/KPI/DeepSee); an
     // AbortController fires after this and the call surfaces IrisTimeoutError (504).
@@ -119,11 +123,12 @@ const EnvSchema = z
     // database's JDBC driver JAR on the Java Gateway classpath. At Deploy the
     // backend pushes the JAR (from JDBC_LIB_DIR) into the IRIS container here and
     // sets this path as the service's JDBCClasspath. This is the target directory
-    // INSIDE the IRIS container (default: IRIS's own Java lib dir). Users normally
-    // do NOT change this — override only if the IRIS install keeps its Java libs
-    // elsewhere or that dir isn't writable by the IRIS process. The IRIS driver is
-    // always on the gateway's default classpath, so nothing is staged for IRIS.
-    JDBC_POSTGRESQL_DRIVER_DIR: z.string().min(1).default('/usr/irissys/dev/java/lib'),
+    // INSIDE the IRIS container. Empty (the default) = a `jdbc` folder in IRIS's
+    // manager directory ($SYSTEM.Util.ManagerDirectory()), which the IRIS process can
+    // always write — current SCO images ship the install tree (/usr/irissys/dev/java/lib)
+    // read-only. Users normally do NOT set this. The IRIS driver is always on the
+    // gateway's default classpath, so nothing is staged for IRIS.
+    JDBC_POSTGRESQL_DRIVER_DIR: z.string().default(''),
 
     // ---- Example (sample) data sets ----
     // Directory holding one SUBFOLDER per ready-made sample data set (each a set

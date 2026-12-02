@@ -1,0 +1,61 @@
+[
+  {
+    "id": "G1",
+    "mode": "guided",
+    "userPrompt": "Filter this KPI to only status Open.",
+    "cube": "ProductInventoryCube",
+    "expected": {
+      "toolPath": "kpiConditions.0",
+      "conditionMdx": "[status].[H1].[status].&[Open]",
+      "landing": "applied"
+    }
+  },
+  {
+    "id": "G2",
+    "mode": "guided",
+    "userPrompt": "Filter to product category Battery or CPU.",
+    "cube": "ProductInventoryCube",
+    "expected": {
+      "toolPath": "kpiConditions.0",
+      "conditionMdx": "{[productCategory].[H1].[Category].&[Battery],[productCategory].[H1].[Category].&[CPU]}",
+      "landing": "applied"
+    }
+  },
+  {
+    "id": "G3",
+    "mode": "guided",
+    "userPrompt": "Break the KPI down by country.",
+    "cube": "ProductInventoryCube",
+    "expected": {
+      "toolPath": "dimensions.0.cubeDimension",
+      "resolvesTo": "[customer].[H1].[country]",
+      "landing": "applied"
+    }
+  },
+  {
+    "id": "G4",
+    "mode": "guided",
+    "userPrompt": "Break the KPI down by [warehouse].[H1].[bin] (a level the cube does not expose).",
+    "cube": "ProductInventoryCube",
+    "expected": {
+      "toolPath": "dimensions.0.cubeDimension",
+      "landing": "rejected"
+    }
+  },
+  {
+    "id": "A1",
+    "mode": "agent",
+    "userPrompt": "Create a KPI counting Open issues in ProductInventoryCube.",
+    "cube": "ProductInventoryCube",
+    "expected": {
+      "toolPath": "sco_create_kpi",
+      "landing": "applied",
+      "deepseeKpiSpec": {
+        "cube": "ProductInventoryCube",
+        "valueType": "raw",
+        "kpiMeasure": "%COUNT",
+        "kpiConditions": ["[status].[H1].[status].&[Open]"]
+      }
+    }
+  }
+]

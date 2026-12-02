@@ -43,7 +43,7 @@ new editable cube instead.
    **First apply [Ranges come first](../SKILL.md): if the categories come from a number or a date comparison, the level is a numeric source plus `…levels.0.rangeExpression`.** Otherwise, a data level's source can come from **a class property** or **an ObjectScript expression**. Decide with the user based on what they asked for, then set `dimensions.0.hierarchies.0.levels.0.srcKind` to `property` or `expression` and fill the matching field:
    - **A plain column** (group by a value stored directly on the class, e.g. status, region) → `srcKind: "property"`, then set `…levels.0.sourceProperty`. **You MUST pick from the real property list** — the UI CONTEXT for the open form includes `sourceClassProperties` (loaded once you set `sourceClass`). Offer the ones matching what the user wants to slice by. If none fit, or the list shows a "(loading…)"/"(not set)" placeholder instead of an array, do NOT invent or guess a name — ask the user with `ask_user_question` (offer the listed properties as options), or set the source class first and wait for the list to load.
    - **Status buckets from a number or a date comparison** (early / on time / late, aging, expiry, stock level, value tiers) → **Ranges**, per the rule above. Make the level's source return the number (a numeric property, or an expression such as `##class(SC.Core.Util.CubeUtil).getHoursLate(%source.<target>, %source.<actual>)`, which returns hours actual is after target, or empty if either is missing), then set `…levels.0.rangeExpression`, e.g. `(,0):Early;[0,0]:OnTime;(0,):Late;`. Ask the user for the cut-offs and labels (SCO's own cubes treat ±8 hours as on time: `[-8,8]`). Each rule is `test:label;`; `( )` excludes a bound, `[ ]` includes it, an empty bound is open. Values that match no range become null. The form rejects ranges on `time`/`age` dimensions, on non-numeric properties, and with invalid syntax, and says why.
-   - **A time level** (off a date property) → set `…levels.N.timeFunction` instead of a source (the dimension `type` must be `time`). See **Time dimension: the Year → Month → Day recipe** below — it is not optional and you do not wait to be asked for it.
+   - **A time level** (off a date property) → set `…levels.N.timeFunction` AND the date property as the level's `sourceProperty` (the dimension `type` must be `time`). See **Time dimension: the Year → Month → Day recipe** below — it is not optional and you do not wait to be asked for it.
    - **Something on a RELATED record** (the class stores `siteLocationId` / `customerId` but the user asked to break down "by location" / "by customer") → this needs an expression, `srcKind: "expression"`, then `…levels.0.sourceExpression`. **Do not compose it from memory.** Call the read-only **`sco_suggest_dimension_sources` `{ className }`** tool (allowed in Guided mode — it reads, it doesn't change anything): it returns the class's soft foreign keys paired with the real `SC.Core.Util.CubeUtil` getters that can read through each, as paste-ready expressions, plus the foreign keys for which NO getter exists. Then follow **[dimension-sources.md](dimension-sources.md)** — in particular: "by location" is ambiguous, so `ask_user_question` with the actual reachable labels the tool returned (for a location that is country and state — there is no `getLocationName`) rather than picking one or offering a label that doesn't exist. Explain that `%source` is the current record and that the helper turns the stored id into a readable label.
    - **Any other computed value** → `srcKind: "expression"` with a `sourceExpression` the user provides or approves; explain in one line what it computes. Never use `$SELECT`, `$CASE`, or If/Else in it.
 
@@ -56,12 +56,13 @@ new editable cube instead.
    too?" — the user having to ask for Day (and you then editing the cube again) is the
    exact failure this recipe exists to prevent.
 
-   For dimension `0`, hierarchy `0`, these are the seven calls (on top of the
+   For dimension `0`, hierarchy `0`, these are the eight calls (on top of the
    dimension's own `name`):
 
    | field path | value |
    |---|---|
    | `dimensions.0.type` | `time` |
+   | `dimensions.0.hierarchies.0.levels.0.sourceProperty` | the date property, e.g. `plannedEndDate` |
    | `dimensions.0.hierarchies.0.levels.0.name` | `Year` |
    | `dimensions.0.hierarchies.0.levels.0.timeFunction` | `Year` |
    | `dimensions.0.hierarchies.0.levels.1.name` | `Month` |
@@ -84,9 +85,13 @@ new editable cube instead.
      the user to click **+ Add** under Levels. Likewise the hierarchy: set a field
      under `hierarchies.0` and the row appears (it comes pre-named `H1` — leave that
      unless the user wants a different name).
-   - A time level carries NO source of its own — the date comes from the dimension, and
-     each level just extracts a part of it. Don't set `srcKind` / `sourceProperty` on a
-     time level.
+   - **The date field is required.** A time dimension reads ONE date property, and each
+     level only extracts a part of it with its time function. Set it once, as
+     `levels.0.sourceProperty` (pick it from `sourceClassProperties`, like any property):
+     the form copies it to every level of the dimension, including levels added later.
+     Without it the form refuses Build ("needs a date field") — SCO cannot compile a
+     time dimension that has no date. If the date is computed, set
+     `levels.0.sourceExpression` instead; the form shares that the same way.
    - Insert `QuarterYear` (name `Quarter`) between Year and Month if the user thinks in
      quarters. Build a different set only if they explicitly ask.
    - Then, in your reply, say what the user can now do — "you can drill from a year

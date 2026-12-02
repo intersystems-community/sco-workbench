@@ -1,0 +1,92 @@
+:host { display: block; position: relative; min-height: 0; height: 100%; }
+
+.tc-viewport {
+  position: relative; width: 100%; height: 100%; overflow: hidden; cursor: grab; touch-action: none;
+  background-color: var(--db-canvas);
+  background-image: radial-gradient(#d8dbe0 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.tc-viewport:active { cursor: grabbing; }
+.tc-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tc-edges { position: absolute; left: 0; top: 0; overflow: visible; color: #9aa1ab; pointer-events: none; }
+
+.tc-edge { fill: none; stroke: currentColor; stroke-width: 1.6; }
+.tc-edge--warn { stroke: #d39b26; }
+.tc-edge--error { stroke: var(--db-danger); stroke-dasharray: 5 3; }
+.tc-edge--selected { stroke: var(--db-accent); stroke-width: 2.4; }
+.tc-edge--taken { stroke: #1e8e3e; stroke-width: 3; }
+
+.tc-chip {
+  position: absolute; transform: translate(-50%, -50%);
+  font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap;
+  padding: 4px 8px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #c9ced6; background: var(--db-surface); color: var(--db-text);
+}
+.tc-chip:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 1px; }
+.tc-chip--empty { color: var(--db-text-secondary); font-style: italic; }
+.tc-chip--warn { border-color: #d39b26; background: var(--db-warn-surface); color: var(--db-warn); }
+.tc-chip--error { border-color: var(--db-danger); background: var(--db-danger-surface); color: var(--db-danger); }
+.tc-chip--selected { border-color: var(--db-accent); box-shadow: 0 0 0 2px #cfe1f6; }
+.tc-chip--taken { border-color: #1e8e3e; background: #e6f4ea; color: #1e6b34; }
+.tc-chip--input { cursor: text; text-align: center; border-color: var(--db-accent); }
+
+.tc-node {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px;
+  text-align: left; font: inherit; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid #c9ced6; background: var(--db-surface); color: var(--db-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden;
+}
+.tc-node:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
+.tc-node--start { background: #e8f5e9; border-color: #2e7d32; border-radius: 28px; }
+/* If = diamond, Switch = hexagon: the button is transparent and an SVG outline
+   draws the shape; its stroke carries the selected / warning / error states. */
+.tc-node--shaped {
+  background: transparent; border: none; box-shadow: none; overflow: visible;
+  align-items: center; justify-content: center; text-align: center;
+}
+.tc-node--shaped > :not(.tc-node__shape) { position: relative; }
+.tc-node--if { padding: 26px 64px; gap: 2px; }
+.tc-node--switch { padding: 8px 30px; }
+.tc-node--shaped .tc-node__head { justify-content: center; }
+.tc-node--shaped .tc-node__status { align-self: center; }
+.tc-node__shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tc-node__shape polygon { fill: #e3f2fd; stroke: #1565c0; stroke-width: 1.5; stroke-linejoin: round; }
+.tc-node--shaped.tc-node--warn .tc-node__shape polygon { stroke: #e0a92e; stroke-width: 2.5; }
+.tc-node--shaped.tc-node--error .tc-node__shape polygon { stroke: var(--db-danger); stroke-width: 2.5; }
+.tc-node--shaped.tc-node--selected .tc-node__shape polygon { stroke: var(--db-accent); stroke-width: 3.5; }
+/* No rectangle around a diamond or hexagon: the outline's stroke shows the state. */
+.tc-node--shaped.tc-node--selected, .tc-node--shaped.tc-node--warn, .tc-node--shaped.tc-node--error { box-shadow: none; }
+.tc-node--shaped:focus, .tc-node--shaped:focus-visible { outline: none; }
+.tc-node--shaped:focus-visible .tc-node__shape polygon { stroke: var(--db-focus); stroke-width: 3.5; }
+.tc-node--leaf { background: #fff8e1; border-color: #f9a825; }
+/* Start and Recommendation read like the shaped nodes: the header at the top centre, the text centred under it. */
+.tc-node--start, .tc-node--leaf { align-items: center; text-align: center; }
+.tc-node--start .tc-node__head, .tc-node--leaf .tc-node__head { justify-content: center; }
+/* Workflow = rhombus (leaning right) with a person mark: a person decides. Drawn like If / Switch. */
+.tc-node--workflow { padding: 8px 36px; }
+.tc-node__person { width: 13px; height: 13px; flex: none; color: #1565c0; }
+.tc-node--warn { box-shadow: 0 0 0 2px #f3d48a; }
+.tc-node--error { box-shadow: 0 0 0 2px var(--db-danger); }
+.tc-node--selected { box-shadow: 0 0 0 3px var(--db-accent); }
+
+.tc-node__head { display: flex; align-items: center; gap: 6px; }
+.tc-node__kind { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #4a4f57; }
+.tc-node-id {
+  position: absolute; line-height: 14px; font-size: 10.5px; white-space: nowrap;
+  color: var(--db-text-secondary); pointer-events: none; user-select: none;
+}
+/* The anchor is the label's bottom-left corner, or its bottom-right one when tucked against a diamond's edge. */
+.tc-node-id--above { transform: translateY(-100%); }
+.tc-node-id--tucked { transform: translate(-100%, -100%); }
+.tc-node__text {
+  font-size: 12.5px; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tc-node__text--empty { color: var(--db-text-secondary); font-style: italic; }
+.tc-node__status { align-self: flex-start; }
+
+.tc-zoom {
+  position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px;
+  background: var(--db-surface); border: 1px solid var(--db-border); border-radius: 10px; padding: 4px;
+}
+.tc-zoom__pct { font-size: 11.5px; min-width: 40px; text-align: center; color: var(--db-text-secondary); }

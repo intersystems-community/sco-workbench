@@ -97,6 +97,12 @@ export function describeAction(toolName: string, input: Record<string, unknown>)
       return `Update Business KPI "${s('name') ?? '(unknown)'}" in SCO.`;
     case 'sco_delete_kpi':
       return `Delete Business KPI "${s('name') ?? '(unknown)'}" from SCO.`;
+    case 'sco_deploy_process':
+      return `Deploy business process ${s('caseId') ?? '(unknown)'} to SCO (plan ${s('planHash')?.slice(0, 15) ?? '?'}${input.overrideDrift === true ? ', overwriting a change made in SCO' : ''}).`;
+    case 'sco_delete_process':
+      return `Delete business process ${s('caseId') ?? '(unknown)'} and its production item from SCO.`;
+    case 'sco_run_issue_analysis':
+      return `Run the analysis of issue ${s('issueUid') ?? '(unknown)'}${s('processName') ? ` with ${s('processName')}` : ''}.`;
     default:
       return `Run ${bare}.`;
   }

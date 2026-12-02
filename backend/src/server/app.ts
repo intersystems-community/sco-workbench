@@ -1,3 +1,4 @@
+import { workflowEnabled } from '../config/features.js';
 import express, { type Express, type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import type Database from 'better-sqlite3';
@@ -19,6 +20,12 @@ import { KpiDraftRepository } from '../db/kpi-drafts.js';
 import { createDataBrowserRouter } from './data-browser-routes.js';
 import { createDashboardRouter } from './dashboard-routes.js';
 import { createIssueRouter } from './issue-routes.js';
+import { createProcessRouter } from './process-routes.js';
+import { createProcessRuntime } from '../process/runtime.js';
+import { createAiAssistantRouter } from './ai-assistant-routes.js';
+import { AssistantSqlGenerator } from '../process/sql/assistant-generator.js';
+import { memoryShaLookup } from '../ai-assistant/memory-client.js';
+import { aiCredentialsState } from '../ai-assistant/ai-readiness-ops.js';
 import { DashboardRepository } from '../db/dashboards.js';
 import { runAgentTurn } from '../agent/agent.js';
 import { aiKeyMissingMessage, describeAiFailure } from '../agent/ai-errors.js';
@@ -43,6 +50,8 @@ export interface AppDeps {
   db: Database.Database;
   /** Absolute path to the built frontend (served statically) — optional in dev. */
   frontendDir?: string;
+  /** Create the sample business process on the first start (the server entry point; tests leave it off). */
+  seedSampleProcess?: boolean;
 }
 
 /**
@@ -132,6 +141,8 @@ export function createApp(deps: AppDeps): Express {
       namespace: env.SCO_NAMESPACE,
       apiToken,
       aiEnabled: aiConfigured(env),
+      // Human decision (Workflow) nodes: shown only with WORKFLOW_ENABLED=1 (SC-2864).
+      workflowEnabled: workflowEnabled(env),
     });
   });
 
@@ -186,7 +197,50 @@ export function createApp(deps: AppDeps): Express {
   // --- Issue Management page: category list + nav counts + one issue's detail.
   //     Reads SCO's issue API server-side (it is paged; the browser cannot filter
   //     the full set). Must also be listed in LOCAL_API_PREFIXES. ---
-  app.use('/api/issues', createIssueRouter(iris));
+  // --- No-code issue-analysis business processes: cases, design-time SQL, plan /
+  //     deploy, runs (design docs/design/2026-10-07-no-code-business-process-design.md).
+  //     The runtime is shared with the agent's business-process tools. Must also be
+  //     listed in LOCAL_API_PREFIXES. ---
+  const processes = createProcessRuntime(env, iris, db, {
+    assistantGenerator: () => new AssistantSqlGenerator(iris.native),
+    memoryShas: memoryShaLookup(env),
+    aiCredentials: () => aiCredentialsState(iris.atelier),
+  });
+  if (deps.seedSampleProcess) {
+    try {
+      const sample = processes.service.seedSampleOnce();
+      // eslint-disable-next-line no-console
+      if (sample) console.log(`Created the sample business process ${sample.definition.itemName} (id ${sample.id}).`);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Could not create the sample business process:', err instanceof Error ? err.message : err);
+    }
+    // The shipped built-ins up to date: the sample's new name, the examples' trees and SQL.
+    try {
+      const refreshed = processes.service.refreshBuiltIns();
+      // eslint-disable-next-line no-console
+      if (refreshed.length) console.log(`Brought the built-in business processes up to date: ${refreshed.join(', ')}.`);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Could not bring the built-in business processes up to date:', err instanceof Error ? err.message : err);
+    }
+    // The intro's example decision trees, in the list from the start (once each).
+    try {
+      const examples = processes.service.seedExamplesOnce();
+      // eslint-disable-next-line no-console
+      if (examples.length) console.log(`Added the example business processes ${examples.map((e) => e.definition.itemName).join(', ')}.`);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Could not add the example business processes:', err instanceof Error ? err.message : err);
+    }
+  }
+  app.use('/api/processes', createProcessRouter(processes));
+
+  // --- SCO AI Assistant readiness (read-only status-bar indicator, design §14.5).
+  //     Must also be listed in LOCAL_API_PREFIXES. ---
+  app.use('/api/ai-assistant', createAiAssistantRouter(iris, env));
+
+  app.use('/api/issues', createIssueRouter(iris, processes));
 
   // The DI case repository is shared by the persistence router below AND by the
   // Test Connection / introspection routers, which read a reopened case's persisted
@@ -414,7 +468,7 @@ export function createApp(deps: AppDeps): Express {
     let finalText: string | undefined;
     const emitCtx = newEmitContext();
     try {
-      for await (const sdkMessage of runAgentTurn({ env, iris, broker, questions, ui, mode, audit }, prompt, resumeId, abortController)) {
+      for await (const sdkMessage of runAgentTurn({ env, iris, broker, questions, ui, mode, audit, processes }, prompt, resumeId, abortController)) {
         // Capture the SDK session id (present on every message) the first time
         // we see it, so subsequent turns resume this conversation.
         const sid = (sdkMessage as { session_id?: string }).session_id;

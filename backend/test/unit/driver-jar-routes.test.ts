@@ -28,7 +28,7 @@ interface FakeCalls {
  *   - callValue('%SYSTEM.Encryption','Base64Decode') → passthrough
  *   - callObject('%Stream.FileBinary','%New') → a fake stream (invokeString → OK)
  */
-function fakeIris(opts?: { exists?: boolean }): { iris: IrisServices; calls: FakeCalls } {
+function fakeIris(opts?: { exists?: boolean; mgr?: string }): { iris: IrisServices; calls: FakeCalls } {
   const calls: FakeCalls = { classCalls: [], streamCalls: [] };
   const stream = {
     invokeString: (method: string, ..._args: unknown[]) => {
@@ -45,6 +45,7 @@ function fakeIris(opts?: { exists?: boolean }): { iris: IrisServices; calls: Fak
         if (cls === '%Library.File' && method === 'Exists') return opts?.exists ? 1 : 0;
         if (cls === '%Library.File' && method === 'CreateDirectoryChain') return 1;
         if (cls === '%SYSTEM.Encryption' && method === 'Base64Decode') return args[0];
+        if (cls === '%SYSTEM.Util' && method === 'ManagerDirectory') return opts?.mgr ?? '/external/dur/mgr/';
         return '1';
       },
       callObject: (cls: string, method: string) => {
@@ -66,8 +67,8 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(libDir, { recursive: true, force: true }));
 
-function startApp(iris: IrisServices, jdbcLibDir = libDir): { server: Server; base: string } {
-  const env = { JDBC_LIB_DIR: jdbcLibDir, JDBC_POSTGRESQL_DRIVER_DIR: DRIVER_DIR } as unknown as Env;
+function startApp(iris: IrisServices, jdbcLibDir = libDir, driverDir = DRIVER_DIR): { server: Server; base: string } {
+  const env = { JDBC_LIB_DIR: jdbcLibDir, JDBC_POSTGRESQL_DRIVER_DIR: driverDir } as unknown as Env;
   const app: Express = express();
   app.use(express.json());
   app.use('/api/data-integration/driver-jar', createDriverJarRouter(iris, env));
@@ -142,6 +143,28 @@ describe('driver-jar routes', () => {
     // A real push happened: dir chain created, stream written+saved.
     expect(pushed(calls)).toBe(true);
     expect(calls.streamCalls).toEqual(['FilenameSet', 'Write', '%Save']);
+  });
+
+  it('by default stages into a jdbc folder of the IRIS manager directory (writable; the install tree may be read-only)', async () => {
+    const { iris, calls } = fakeIris({ exists: false, mgr: '/external/dur/mgr/' });
+    const started = startApp(iris, libDir, '');
+    server = started.server;
+
+    const { status, body } = await postJson(started.base, { dbType: 'PostgreSQL' });
+    expect(status).toBe(200);
+    expect(body).toEqual({ ok: true, irisPath: `/external/dur/mgr/jdbc/${PG_JAR}` });
+    expect(calls.classCalls).toContainEqual(['%Library.File', 'CreateDirectoryChain', ['/external/dur/mgr/jdbc']]);
+  });
+
+  it('fails clearly, staging nothing, when SCO does not report its manager directory', async () => {
+    const { iris, calls } = fakeIris({ exists: false, mgr: '' });
+    const started = startApp(iris, libDir, '');
+    server = started.server;
+
+    const { status, body } = await postJson(started.base, { dbType: 'PostgreSQL' });
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect(body.error).toMatch(/JDBC_POSTGRESQL_DRIVER_DIR/);
+    expect(pushed(calls)).toBe(false);
   });
 
   it('is idempotent: skips the push when the jar is already staged', async () => {

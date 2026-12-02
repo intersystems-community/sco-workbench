@@ -1,0 +1,47 @@
+/* The intro shares the feature-info style. */
+@import '../shared/feature-info.css';
+
+/* Three-section intro layout */
+.bp-intro-section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 0; }
+.bp-intro-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #0066cc; }
+.bp-intro-rule { border: none; border-top: 1px solid #e8e8ed; margin: 0; }
+.bp-intro-beyond { background: #fafafa; border: 1px solid #e8e8ed; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.im-intro-bullet-list { display: flex; flex-direction: column; gap: 6px; }
+.im-intro-bullet-item { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; line-height: 1.55; color: #3a3a3c; }
+.im-intro-bullet-dot { width: 5px; height: 5px; border-radius: 50%; background: #0066cc; opacity: 0.5; flex-shrink: 0; margin-top: 1px; }
+
+/* How to Use steps */
+.bp-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bp-step { display: flex; gap: 12px; background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; padding: 14px 16px; }
+.bp-step__num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0066cc; color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.bp-step__title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.bp-step__desc { font-size: 13px; line-height: 1.5; color: #656d76; margin: 0; }
+
+/* A built-in example's link to its read-only business process. */
+.bp-example__open {
+  align-self: flex-start; margin-top: 10px; padding: 0; border: 0; background: none;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--db-accent, #0066cc); cursor: pointer;
+}
+.bp-example__open:hover:not(:disabled) { text-decoration: underline; }
+.bp-example__open:disabled { opacity: 0.6; cursor: default; }
+.bp-example__open:focus-visible { outline: 2px solid var(--db-focus, #0066cc); outline-offset: 2px; border-radius: 2px; }
+
+/* How to Use, step 1: the built-in examples, each with a link to its business process. */
+.bp-step__body { flex: 1; min-width: 0; }
+.bp-builtins { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.bp-builtin { display: flex; flex-direction: column; background: #fafbfc; border: 1px solid #eceef1; border-radius: 8px; padding: 10px 12px; }
+.bp-builtin__title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #1d1d1f; }
+.bp-builtin__icon { font-size: 14px; }
+.bp-builtin__desc { flex: 1; font-size: 12.5px; line-height: 1.5; color: #656d76; margin: 4px 0 0; }
+.bp-builtin .bp-example__open { margin-top: 8px; font-size: 12.5px; }
+
+/* Info reminder at the bottom (same look as the KPI and Analytics Cube intros). */
+.bp-intro-tip {
+  display: flex; align-items: flex-start; gap: 8px;
+  background: #f5f9ff; border: 1px solid #c8ddf5; border-radius: 8px;
+  padding: 10px 14px; font-size: 12px; line-height: 1.6; color: #2a4a70;
+}
+.bp-intro-tip svg { width: 14px; height: 14px; flex-shrink: 0; stroke: #0066cc; margin-top: 3px; }
+.bp-intro-link { color: #0066cc; text-decoration: none; }
+.bp-intro-link:hover { text-decoration: underline; }
+.bp-intro-link:focus-visible { outline: 2px solid var(--db-focus, #0066cc); outline-offset: 2px; border-radius: 2px; }

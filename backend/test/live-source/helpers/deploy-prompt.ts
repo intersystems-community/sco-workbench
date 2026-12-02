@@ -6,7 +6,7 @@
  * the byte-identical prompt the button sends — otherwise the tier proves a prompt no
  * user ever produces. This is a twin rather than an import because the two
  * workspaces build under separate tsconfigs (the same reason humanizeLabel is a twin
- * of humanizeField). The shared CONTRACT is `ci/deploy-prompt-lockstep.json`:
+ * of humanizeField). The shared CONTRACT is `shared/fixtures/deploy-prompt-lockstep.json`:
  * backend/test/unit/deploy-prompt-lockstep.test.ts and
  * frontend/src/app/data-integration/deploy-prompt.spec.ts assert the same fixture,
  * so if either side drifts, one of the two suites goes red.

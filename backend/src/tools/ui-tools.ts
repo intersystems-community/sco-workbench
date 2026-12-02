@@ -324,8 +324,11 @@ export function uiTools(broker: UiControlBroker) {
     {
       target: z.string().describe('The entity id whose status to update, e.g. the data-integration pipeline id from the prompt.'),
       phase: z
-        .enum(['created', 'deployed', 'deleted'])
-        .describe('The lifecycle phase reached: deployed (classes compiled + hosts registered + pipeline started) or deleted (items removed). "created" is a legacy phase kept for compatibility.'),
+        .enum(['created', 'deployed', 'deleted', 'resolved'])
+        .describe(
+          'The lifecycle phase reached: deployed (classes compiled + hosts registered + pipeline started), deleted (items removed), or resolved ' +
+            '(a business process\'s decisions were revised in the Workbench without deploying). "created" is a legacy phase kept for compatibility.',
+        ),
       ok: z.boolean().describe('Whether the step succeeded. Pass false if it failed or was aborted.'),
       detail: z.string().optional().describe('A short human-readable note (especially on failure) shown to the user.'),
     },
